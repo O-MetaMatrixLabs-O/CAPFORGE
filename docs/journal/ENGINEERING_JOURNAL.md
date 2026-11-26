@@ -36,3 +36,7 @@ no automatic profile generation, no MCP HTTP/OAuth/broker, 10 of 11 dashboard mo
 `pnpm lint` clean · `pnpm typecheck` clean · `pnpm test`: 10 files, 46 tests passed · `pnpm demo`: 15/15 validation
 cases, MCP client discovered 3 tools and invoked `jq.eval`, audit chain valid · `pnpm forge:build` succeeded ·
 `pnpm audit`: no known vulnerabilities.
+
+### CI verification record
+PR #1, run 45909317827 (2026-11-26 ~17:10 CST): all 4 jobs green — Lint/typecheck/test on Node 22 and Node 24 (runner jq
+1.7, demo 15/15), Forge dashboard build, dependency audit + CycloneDX SBOM artifact.

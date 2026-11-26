@@ -5,6 +5,14 @@
 **MetaMatrix Labs LLC** · Technical Whitepaper · **Draft 0.1** · 2026-11-26
 **Status of this document:** First technical draft for collaborators, grant reviewers, sponsors and prospective investors. It describes a project in its earliest engineering phase.
 
+> **Implementation status update (2026-11-26, after the first CI run).** The milestone-1 vertical slice now runs end to
+> end against the real `jq` binary and passes in CI on Node 22 and 24 (PR #1): intake → inspection evidence → capability
+> map → declarative harness → 15/15 validation cases → Capability Package → native MCP server (stdio, SDK v2) → external
+> MCP client discovery and invocation → hash-chained audit record. This is verification by CAPFORGE's own automated
+> tests, **not independent third-party verification**. Labels below that say "not yet verified" refer to the draft's
+> writing time; the authoritative status is [docs/IMPLEMENTATION_STATUS.md](../IMPLEMENTATION_STATUS.md). Most platform
+> capabilities described in this paper remain **Planned**.
+
 ---
 
 ## How to read this paper: status labels
@@ -299,8 +307,8 @@ Measurable milestones (dates are targets from project start, not commitments):
 
 | Phase | Deliverable | Exit criterion (measurable) | Status |
 |---|---|---|---|
-| 0 Research | Audits, ADRs, threat model, whitepaper draft | Documents merged; REA source verified | In progress |
-| 1 Core platform | Repo, CI, backend skeleton, DB schema, engine interfaces | CI green on every PR; type-check + lint + unit tests run in CI | [CAPFORGE-FOUNDATION] |
+| 0 Research | Audits, ADRs, threat model, whitepaper draft | Documents merged; REA source verified | Done (REA = morluto/rea, owner-confirmed); merge pending PR #1 |
+| 1 Core platform | Repo, CI, backend skeleton, DB schema, engine interfaces | CI green on every PR; type-check + lint + unit tests run in CI | CI green (PR #1); DB schema deferred (ADR-0004) |
 | M1 Vertical slice | One open-source app end-to-end | External MCP client lists and invokes ≥1 verified operation; audit record produced; real-backend test passes in CI | In development, not verified |
 | 2 Discovery | Target identification; ≥2 analysis providers | Evidence records with provenance for 3 target types | Planned |
 | 3 Harness generation | Template + generation pipeline | ≥3 applications with ≥5 verified operations each | Planned |
