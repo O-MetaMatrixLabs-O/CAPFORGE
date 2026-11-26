@@ -1,0 +1,549 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string"
+    },
+    "version": {
+      "type": "string"
+    },
+    "target": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "command": {
+          "type": "string"
+        },
+        "license": {
+          "type": "string"
+        },
+        "homepage": {
+          "type": "string",
+          "format": "uri"
+        },
+        "versionRange": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "command",
+        "license",
+        "homepage",
+        "versionRange"
+      ]
+    },
+    "probes": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "type": "object",
+          "properties": {
+            "args": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "pattern": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "args",
+            "pattern"
+          ]
+        },
+        "help": {
+          "type": "object",
+          "properties": {
+            "args": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "args"
+          ]
+        }
+      },
+      "required": [
+        "version",
+        "help"
+      ]
+    },
+    "operations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9_-]*(\\.[a-z0-9][a-z0-9_-]*)+$"
+          },
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "permissions": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "read",
+                "write",
+                "execute",
+                "network",
+                "administrative",
+                "destructive"
+              ]
+            }
+          },
+          "sideEffects": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "requiresApproval": {
+            "type": "boolean"
+          },
+          "input": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {}
+          },
+          "output": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {}
+          },
+          "execution": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "cli"
+              },
+              "argv": {
+                "type": "array",
+                "items": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "const": "literal"
+                        },
+                        "value": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "value"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "const": "input"
+                        },
+                        "name": {
+                          "type": "string",
+                          "pattern": "^[a-zA-Z][a-zA-Z0-9_]*$"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "name"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "const": "flag"
+                        },
+                        "name": {
+                          "type": "string",
+                          "pattern": "^[a-zA-Z][a-zA-Z0-9_]*$"
+                        },
+                        "flag": {
+                          "type": "string",
+                          "pattern": "^-{1,2}[a-zA-Z0-9-]+$"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "name",
+                        "flag"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "const": "named-args"
+                        },
+                        "name": {
+                          "type": "string",
+                          "pattern": "^[a-zA-Z][a-zA-Z0-9_]*$"
+                        },
+                        "flag": {
+                          "type": "string",
+                          "pattern": "^-{1,2}[a-zA-Z0-9-]+$"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "name",
+                        "flag"
+                      ]
+                    }
+                  ]
+                }
+              },
+              "stdin": {
+                "default": {
+                  "mode": "none"
+                },
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "mode": {
+                        "type": "string",
+                        "const": "none"
+                      }
+                    },
+                    "required": [
+                      "mode"
+                    ]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "mode": {
+                        "type": "string",
+                        "const": "json"
+                      },
+                      "from": {
+                        "type": "string",
+                        "pattern": "^[a-zA-Z][a-zA-Z0-9_]*$"
+                      }
+                    },
+                    "required": [
+                      "mode",
+                      "from"
+                    ]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "mode": {
+                        "type": "string",
+                        "const": "text"
+                      },
+                      "from": {
+                        "type": "string",
+                        "pattern": "^[a-zA-Z][a-zA-Z0-9_]*$"
+                      }
+                    },
+                    "required": [
+                      "mode",
+                      "from"
+                    ]
+                  }
+                ]
+              },
+              "result": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "mode": {
+                        "type": "string",
+                        "const": "json-lines"
+                      }
+                    },
+                    "required": [
+                      "mode"
+                    ]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "mode": {
+                        "type": "string",
+                        "const": "text"
+                      },
+                      "capture": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "mode"
+                    ]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "mode": {
+                        "type": "string",
+                        "const": "exit-status"
+                      },
+                      "trueCodes": {
+                        "type": "array",
+                        "items": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "falseCodes": {
+                        "type": "array",
+                        "items": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      }
+                    },
+                    "required": [
+                      "mode",
+                      "trueCodes",
+                      "falseCodes"
+                    ]
+                  }
+                ]
+              },
+              "sink": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "artifact-file"
+                  },
+                  "nameFrom": {
+                    "type": "string",
+                    "pattern": "^[a-zA-Z][a-zA-Z0-9_]*$"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "nameFrom"
+                ]
+              },
+              "successExitCodes": {
+                "default": [
+                  0
+                ],
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                }
+              },
+              "limits": {
+                "type": "object",
+                "properties": {
+                  "timeoutMs": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 120000
+                  },
+                  "maxOutputBytes": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 67108864
+                  },
+                  "maxMemoryBytes": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "cpuSeconds": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "maxInputBytes": {
+                    "default": 1048576,
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 67108864
+                  }
+                },
+                "required": [
+                  "timeoutMs",
+                  "maxOutputBytes"
+                ]
+              }
+            },
+            "required": [
+              "kind",
+              "argv",
+              "result",
+              "limits"
+            ]
+          },
+          "failureModes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string",
+                  "pattern": "^[A-Z][A-Z0-9_]*$"
+                },
+                "description": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "code",
+                "description"
+              ]
+            }
+          },
+          "requiresOptions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "description",
+          "permissions",
+          "sideEffects",
+          "requiresApproval",
+          "input",
+          "output",
+          "execution",
+          "failureModes",
+          "requiresOptions"
+        ]
+      }
+    },
+    "excludedOptions": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string"
+      },
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "cases": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "operationId": {
+            "type": "string"
+          },
+          "input": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {}
+          },
+          "approved": {
+            "default": false,
+            "type": "boolean"
+          },
+          "expect": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "outcome": {
+                    "type": "string",
+                    "const": "ok"
+                  },
+                  "output": {},
+                  "matches": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "required": [
+                  "outcome"
+                ]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "outcome": {
+                    "type": "string",
+                    "const": "error"
+                  },
+                  "code": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "outcome",
+                  "code"
+                ]
+              }
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "operationId",
+          "input",
+          "expect"
+        ]
+      }
+    },
+    "limitations": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "required": [
+    "id",
+    "version",
+    "target",
+    "probes",
+    "operations",
+    "excludedOptions",
+    "cases",
+    "limitations"
+  ]
+}

@@ -10,3 +10,4 @@ coverage/
 .capforge/
 var/
 .DS_Store
+apps/forge/next-env.d.ts

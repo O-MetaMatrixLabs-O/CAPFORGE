@@ -1,0 +1,37 @@
+{
+  "name": "capforge",
+  "private": true,
+  "version": "0.1.0",
+  "description": "CAPFORGE — Capabilities Forge. Software capability discovery, harness generation, capability packages and native MCP integration.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "packageManager": "pnpm@10.34.6",
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit && pnpm --filter @capforge/forge typecheck",
+    "lint": "biome check .",
+    "format": "biome format --write .",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "demo": "node scripts/demo-vertical-slice.ts",
+    "mcp:jq": "node packages/bridge-mcp/src/bin/capforge-mcp.ts",
+    "server": "node apps/server/src/main.ts",
+    "forge:dev": "pnpm --filter @capforge/forge dev",
+    "forge:build": "pnpm --filter @capforge/forge build",
+    "docs:render": "node scripts/render-docs.ts"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.9",
+    "@types/node": "^24.0.0",
+    "typescript": "6.0.3",
+    "vitest": "5.1.2",
+    "@capforge/adapter-jq": "workspace:*",
+    "@capforge/engine": "workspace:*",
+    "@capforge/registry": "workspace:*",
+    "@capforge/capability-spec": "workspace:*",
+    "@capforge/bridge-mcp": "workspace:*",
+    "@modelcontextprotocol/client": "2.4.0"
+  }
+}

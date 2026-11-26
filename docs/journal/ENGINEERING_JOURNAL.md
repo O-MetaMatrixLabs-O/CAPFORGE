@@ -1,0 +1,38 @@
+# Engineering journal
+
+Newest first. Each entry: what was done, why, alternatives rejected, what failed and how it was resolved, what is incomplete, next.
+
+## 2026-11-26 — Phase 0/1 foundation and milestone-1 vertical slice
+
+**Implemented**
+- Research: verified REA identity (`anthropics/rea` → 404; official `morluto/rea`, MIT; owner confirmed), audited
+  CLI-Anything (Apache-2.0) and the MCP TS SDK v2 / spec 2026-07-28; license census of all dependencies.
+- Created private repository `O-MetaMatrixLabs-O/CAPFORGE` (the account is a GitHub *user* account, not an organization).
+- pnpm/TypeScript monorepo; Capability Specification v0.1; engine (intake, inspection, synthesis, sandbox, harness, policy,
+  audit, validation, compiler); jq adapter; MCP bridge; registry; Fastify API; Next.js overview; CI.
+- Vertical slice on jq: 28 options observed, 4 operations synthesized, 15/15 validation cases pass, external stdio MCP
+  client discovers and invokes `jq.eval`, hash-chained audit record written.
+
+**Decisions** — ADR-0001…0011. Notable: SDK v2 instead of v1 `@modelcontextprotocol/sdk`; TypeScript 6 instead of 7;
+Biome instead of ESLint; database deferred; harness as declarative data rather than generated code.
+
+**Rejected** — generated per-app harness code; raw "run command" MCP tool; microservices; Docker-dependent sandbox for v0.1;
+copying REA/CLI-Anything code.
+
+**What failed / resolved**
+- Audit records contained raw argv, which would leak `--arg` values → replaced input-derived elements with digest placeholders; test asserts a secret never appears in the log.
+- `biome migrate` rewrote `recommended: true` to `preset: "none"`, silently disabling lint → set `preset: "recommended"` and verified with a probe file that rules fire.
+- Biome reformatted generated JSON Schemas, breaking the docs-sync test → excluded the generated directory from formatting.
+- Next.js `next-env.d.ts` references `.next/types` → forge typecheck runs `next typegen` first; file git-ignored.
+- Port 3100 on the shared dev box was serving another project → used a different port for manual dashboard verification.
+- Help parser misses `--slurpfile name file` (single space before description) — accepted heuristic limitation, listed in RE-2.
+
+**Incomplete** — see `docs/IMPLEMENTATION_STATUS.md`: no network/filesystem isolation, no API auth, no signing, no DB,
+no automatic profile generation, no MCP HTTP/OAuth/broker, 10 of 11 dashboard modules Planned, no hardware/Pi testing.
+
+**Next** — HAR-1 (sqlite3), SYS-1 (bubblewrap provider), RE-1 (REA engine), MCP-1/2, PLAT-1. See ROADMAP M2–M4.
+
+### Local verification record (2026-11-26, Node 24.22.1, pnpm 10.34.6, jq 1.7, Linux x64)
+`pnpm lint` clean · `pnpm typecheck` clean · `pnpm test`: 10 files, 46 tests passed · `pnpm demo`: 15/15 validation
+cases, MCP client discovered 3 tools and invoked `jq.eval`, audit chain valid · `pnpm forge:build` succeeded ·
+`pnpm audit`: no known vulnerabilities.

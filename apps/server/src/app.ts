@@ -1,0 +1,219 @@
+/**
+ * CAPFORGE Control Plane API. Single process, localhost-only by default (see ADR-0003, THREAT_MODEL.md).
+ * No authentication yet: the API must not be exposed beyond the loopback interface (Planned: tokens/OIDC).
+ */
+import { readFile } from "node:fs/promises";
+import { join, resolve } from "node:path";
+import { jqProfile } from "@capforge/adapter-jq";
+import {
+  type AdapterProfile,
+  type CapabilityMap,
+  PermissionClass,
+  type ValidationReport,
+} from "@capforge/capability-spec";
+import {
+  CapforgeError,
+  compilePackage,
+  forgeLocalCli,
+  Harness,
+  JsonlAuditLog,
+  type LoadedPackage,
+  newId,
+  Policy,
+  readAuditLog,
+  verifyAuditChain,
+} from "@capforge/engine";
+import { FileRegistry } from "@capforge/registry";
+import Fastify, { type FastifyInstance } from "fastify";
+
+export interface ServerConfig {
+  home: string;
+  /** Permission classes the REST surface may execute. Default: read only. */
+  restAllowedPermissions: PermissionClass[];
+  logger?: boolean;
+}
+
+interface TargetRecord {
+  id: string;
+  adapter: string;
+  createdAt: string;
+  map: CapabilityMap;
+  report: ValidationReport;
+  packageName?: string;
+}
+
+const ADAPTERS: Record<string, AdapterProfile> = { jq: jqProfile };
+const STATUS_FILE = resolve(import.meta.dirname, "../../../docs/implementation-status.json");
+
+export function configFromEnv(): ServerConfig {
+  return {
+    home: resolve(process.env.CAPFORGE_HOME ?? ".capforge/server"),
+    restAllowedPermissions: (process.env.CAPFORGE_REST_ALLOW ?? "read")
+      .split(",")
+      .map((p) => PermissionClass.parse(p.trim())),
+    logger: true,
+  };
+}
+
+export async function buildApp(config: ServerConfig): Promise<FastifyInstance> {
+  const app = Fastify({ logger: config.logger ?? false, bodyLimit: 1024 * 1024 });
+  const registry = new FileRegistry(join(config.home, "registry"));
+  const auditPath = join(config.home, "audit", "rest.jsonl");
+  const audit = new JsonlAuditLog(auditPath);
+  const targets = new Map<string, TargetRecord>();
+  const harnesses = new Map<string, Harness>();
+
+  app.setErrorHandler((err: Error & { statusCode?: number; validation?: unknown }, _req, reply) => {
+    if (err instanceof CapforgeError) {
+      const status = err.code.endsWith("NOT_FOUND") ? 404 : err.code === "REGISTRY_CONFLICT" ? 409 : 400;
+      return reply.status(status).send({ error: { code: err.code, message: err.message } });
+    }
+    if (err.validation) return reply.status(400).send({ error: { code: "INVALID_REQUEST", message: err.message } });
+    app.log.error(err);
+    return reply.status(err.statusCode ?? 500).send({ error: { code: "INTERNAL", message: "internal error" } });
+  });
+
+  app.get("/api/health", async () => ({ status: "ok", service: "capforge-server", version: "0.1.0" }));
+
+  app.get("/api/status", async () => JSON.parse(await readFile(STATUS_FILE, "utf8")) as unknown);
+
+  app.get("/api/adapters", async () =>
+    Object.values(ADAPTERS).map((p) => ({
+      id: p.id,
+      version: p.version,
+      target: p.target,
+      operations: p.operations.map((o) => o.id),
+    })),
+  );
+
+  app.post<{ Body: { adapter: string } }>(
+    "/api/targets",
+    {
+      schema: {
+        body: {
+          type: "object",
+          required: ["adapter"],
+          additionalProperties: false,
+          properties: { adapter: { type: "string", maxLength: 64 } },
+        },
+      },
+    },
+    async (req, reply) => {
+      // Intake is restricted to installed adapter profiles: the API never executes arbitrary submitted binaries.
+      const profile = ADAPTERS[req.body.adapter];
+      if (!profile) throw new CapforgeError("ADAPTER_NOT_FOUND", `no adapter profile named ${req.body.adapter}`);
+      const { map, report } = await forgeLocalCli(profile);
+      const rec: TargetRecord = {
+        id: newId("tgt"),
+        adapter: req.body.adapter,
+        createdAt: new Date().toISOString(),
+        map,
+        report,
+      };
+      targets.set(rec.id, rec);
+      return reply.status(201).send(summarize(rec));
+    },
+  );
+
+  app.get("/api/targets", async () => [...targets.values()].map(summarize));
+
+  app.get<{ Params: { id: string } }>("/api/targets/:id", async (req) => {
+    const rec = targets.get(req.params.id);
+    if (!rec) throw new CapforgeError("TARGET_NOT_FOUND", "unknown target");
+    return { ...summarize(rec), capabilityMap: rec.map, validation: rec.report };
+  });
+
+  app.post<{ Params: { id: string } }>("/api/targets/:id/package", async (req, reply) => {
+    const rec = targets.get(req.params.id);
+    if (!rec) throw new CapforgeError("TARGET_NOT_FOUND", "unknown target");
+    const name = `${rec.map.target.name}-capabilities`;
+    const existing = (await registry.list()).filter((e) => e.name === name);
+    const version = `0.1.${existing.length}`;
+    const outDir = join(config.home, "build-packages", `${name}-${version}-${Date.now()}`);
+    const pkg = await compilePackage({
+      map: rec.map,
+      report: rec.report,
+      cases: ADAPTERS[rec.adapter]?.cases ?? [],
+      outDir,
+      name,
+      version,
+      description: `CAPFORGE capability package for ${rec.map.target.name}`,
+    });
+    const entry = await registry.install(pkg.dir);
+    rec.packageName = name;
+    return reply.status(201).send(entry);
+  });
+
+  app.get("/api/packages", async () => registry.list());
+
+  app.get<{ Params: { name: string } }>("/api/packages/:name", async (req) => {
+    const pkg = await registry.get(req.params.name);
+    return { manifest: pkg.manifest, capabilityMap: pkg.map, validation: pkg.report };
+  });
+
+  app.post<{ Params: { name: string; operationId: string }; Body: { input?: unknown; approved?: boolean } }>(
+    "/api/packages/:name/operations/:operationId/invoke",
+    {
+      schema: {
+        body: { type: "object", additionalProperties: false, properties: { input: {}, approved: { type: "boolean" } } },
+      },
+    },
+    async (req, reply) => {
+      const harness = await harnessFor(req.params.name);
+      const res = await harness.invoke(req.params.operationId, req.body.input ?? {}, {
+        principal: `rest:${req.ip}`,
+        channel: "rest",
+        approved: req.body.approved === true,
+      });
+      if (res.ok) return res;
+      const status = ["NOT_GRANTED", "PERMISSION_CLASS_DENIED", "APPROVAL_REQUIRED"].includes(res.error.code)
+        ? 403
+        : res.error.code === "UNKNOWN_OPERATION"
+          ? 404
+          : 422;
+      return reply.status(status).send(res);
+    },
+  );
+
+  app.get<{ Querystring: { limit?: string } }>("/api/audit", async (req) => {
+    const records = await readAuditLog(auditPath).catch(() => []);
+    const limit = Math.min(Math.max(Number(req.query.limit ?? 50) || 50, 1), 500);
+    return { total: records.length, chain: verifyAuditChain(records), records: records.slice(-limit).reverse() };
+  });
+
+  async function harnessFor(name: string): Promise<Harness> {
+    const cached = harnesses.get(name);
+    if (cached) return cached;
+    const pkg: LoadedPackage = await registry.get(name);
+    const harness = new Harness({
+      map: pkg.map,
+      policy: new Policy({ grants: "*", allowedPermissions: config.restAllowedPermissions }),
+      audit,
+      artifactDir: join(config.home, "artifacts", name),
+    });
+    harnesses.set(name, harness);
+    return harness;
+  }
+
+  return app;
+}
+
+function summarize(rec: TargetRecord) {
+  return {
+    id: rec.id,
+    adapter: rec.adapter,
+    createdAt: rec.createdAt,
+    target: rec.map.target,
+    operations: rec.map.operations.map((o) => ({
+      id: o.id,
+      title: o.title,
+      status: o.status,
+      confidence: o.confidence,
+      permissions: o.permissions,
+    })),
+    notExposed: rec.map.notExposed.length,
+    evidence: rec.map.evidence.length,
+    validation: rec.report.summary,
+    packageName: rec.packageName ?? null,
+  };
+}

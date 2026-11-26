@@ -1,0 +1,169 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "apiVersion": {
+      "type": "string",
+      "const": "capforge.metamatrixlabs/v0.1"
+    },
+    "kind": {
+      "type": "string",
+      "const": "CapabilityPackage"
+    },
+    "metadata": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]*$"
+        },
+        "version": {
+          "type": "string",
+          "pattern": "^\\d+\\.\\d+\\.\\d+(-[0-9A-Za-z.-]+)?$"
+        },
+        "description": {
+          "type": "string"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+        },
+        "specVersion": {
+          "type": "string",
+          "const": "0.1.0"
+        }
+      },
+      "required": [
+        "name",
+        "version",
+        "description",
+        "createdAt",
+        "specVersion"
+      ]
+    },
+    "target": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        },
+        "executableSha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "license": {
+          "type": "string"
+        },
+        "homepage": {
+          "type": "string",
+          "format": "uri"
+        }
+      },
+      "required": [
+        "name",
+        "license"
+      ]
+    },
+    "operations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "read",
+                "write",
+                "execute",
+                "network",
+                "administrative",
+                "destructive"
+              ]
+            }
+          },
+          "requiresApproval": {
+            "type": "boolean"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "verified",
+              "inferred",
+              "inaccessible",
+              "unsupported"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "permissions",
+          "requiresApproval",
+          "status"
+        ]
+      }
+    },
+    "files": {
+      "type": "object",
+      "properties": {
+        "capabilityMap": {
+          "type": "string"
+        },
+        "validationReport": {
+          "type": "string"
+        },
+        "tests": {
+          "type": "string"
+        },
+        "permissions": {
+          "type": "string"
+        },
+        "checksums": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "capabilityMap",
+        "validationReport",
+        "tests",
+        "permissions",
+        "checksums"
+      ]
+    },
+    "integrity": {
+      "type": "object",
+      "properties": {
+        "algorithm": {
+          "type": "string",
+          "const": "sha256"
+        },
+        "signatures": {
+          "maxItems": 0,
+          "type": "array",
+          "items": {}
+        }
+      },
+      "required": [
+        "algorithm",
+        "signatures"
+      ]
+    }
+  },
+  "required": [
+    "apiVersion",
+    "kind",
+    "metadata",
+    "target",
+    "operations",
+    "files",
+    "integrity"
+  ]
+}

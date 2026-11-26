@@ -1,0 +1,15 @@
+{
+  "name": "@capforge/registry",
+  "version": "0.1.0",
+  "private": true,
+  "description": "CAPFORGE local capability registry: integrity-verified install, list, search, export and removal of capability packages.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@capforge/capability-spec": "workspace:*",
+    "@capforge/engine": "workspace:*"
+  }
+}

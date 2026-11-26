@@ -1,0 +1,14 @@
+{
+  "name": "@capforge/capability-spec",
+  "version": "0.1.0",
+  "private": true,
+  "description": "CAPFORGE Capability Specification: Zod schemas, TypeScript types and JSON Schema export for capability maps, operations, evidence, adapter profiles and package manifests.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "zod": "4.6.7"
+  }
+}

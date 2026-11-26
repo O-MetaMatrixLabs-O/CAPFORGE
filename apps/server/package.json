@@ -1,0 +1,21 @@
+{
+  "name": "@capforge/server",
+  "version": "0.1.0",
+  "private": true,
+  "description": "CAPFORGE Control Plane API (Fastify): target intake, inspection, package compilation, registry, REST invocation and audit, bound to localhost.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/app.ts"
+  },
+  "scripts": {
+    "start": "node src/main.ts"
+  },
+  "dependencies": {
+    "@capforge/adapter-jq": "workspace:*",
+    "@capforge/capability-spec": "workspace:*",
+    "@capforge/engine": "workspace:*",
+    "@capforge/registry": "workspace:*",
+    "fastify": "5.12.8"
+  }
+}

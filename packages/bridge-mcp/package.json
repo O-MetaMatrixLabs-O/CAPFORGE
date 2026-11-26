@@ -1,0 +1,22 @@
+{
+  "name": "@capforge/bridge-mcp",
+  "version": "0.1.0",
+  "private": true,
+  "description": "CAPFORGE Protocol Plane: native MCP server exposing capability-package operations through the shared harness (official MCP TypeScript SDK v2).",
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "bin": {
+    "capforge-mcp": "./src/bin/capforge-mcp.ts"
+  },
+  "dependencies": {
+    "@capforge/capability-spec": "workspace:*",
+    "@capforge/engine": "workspace:*",
+    "@modelcontextprotocol/server": "2.4.0"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/client": "2.4.0"
+  }
+}
