@@ -1,0 +1,12 @@
+node_modules/
+.next/
+dist/
+coverage/
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
+# Runtime state (audit logs, compiled packages, registry) written by local runs
+.capforge/
+var/
+.DS_Store
