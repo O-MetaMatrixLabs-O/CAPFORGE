@@ -75,7 +75,7 @@ jobs:
     # There is no Windows OS sandbox yet (docs/adr/0014-windows-sandbox-research.md). This job therefore runs with the
     # sandbox explicitly OFF (CAPFORGE_SANDBOX=off): it proves lint, typecheck, the platform-independent tests, the CLI and
     # the demo work on Windows, and says nothing about isolation on Windows. The sandbox escape corpus is Linux-only.
-    name: Windows (no sandbox: lint, typecheck, tests, CLI smoke, demo)
+    name: Windows (no sandbox - lint, typecheck, tests, CLI smoke, demo)
     runs-on: windows-latest
     timeout-minutes: 30
     env:
@@ -87,7 +87,7 @@ jobs:
         with:
           node-version: 24
           cache: pnpm
-      - name: Target CLIs (jq, sqlite3): use what the runner has, install the rest with Chocolatey
+      - name: Target CLIs (jq and sqlite3 - use what the runner has, install the rest with Chocolatey)
         shell: pwsh
         run: |
           $missing = @()
