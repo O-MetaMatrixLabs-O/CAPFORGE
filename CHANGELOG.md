@@ -4,6 +4,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ## [Unreleased]
 
+### Security
+- Dependabot version updates (weekly, grouped npm and GitHub Actions) in addition to already-enabled alerts and security updates.
+- CI secret scan with a version-and-checksum-pinned gitleaks binary over full git history, plus an optional local pre-commit hook. GitHub's native secret scanning and private vulnerability reporting are not available on this private personal repository; SECURITY.md now directs reports to a direct message to @O-MetaMatrixLabs-O until the repository is public (owner approval required). No security email is published yet.
+- ADR-0002: owner confirmed Apache-2.0 on 2026-12-02.
+
+
 ## [0.1.0] — 2026-11-26
 
 ### Added

@@ -55,3 +55,16 @@ cases, MCP client discovered 3 tools and invoked `jq.eval`, audit chain valid ·
 ### CI verification record
 PR #1, run 45909317827 (2026-11-26 ~17:10 CST): all 4 jobs green — Lint/typecheck/test on Node 22 and Node 24 (runner jq
 1.7, demo 15/15), Forge dashboard build, dependency audit + CycloneDX SBOM artifact.
+
+## 2026-12-02 — Dependabot, gitleaks, license confirmation
+
+**Implemented**
+- Owner confirmed Apache-2.0 (ADR-0002). Dependabot alerts and security updates are enabled on the
+  repository. Version-update config: weekly, grouped npm and GitHub Actions (`.github/dependabot.yml`).
+- Secret scanning: GitHub's native scanner and private vulnerability reporting are unavailable on this
+  private personal repo. CI runs a version-and-checksum-pinned gitleaks 8.30.1 binary over full history
+  (`scripts/gitleaks.sh`, `.github/workflows/gitleaks.yml`). Optional local hook: `scripts/gitleaks-pre-commit.sh`.
+- SECURITY.md: report by direct GitHub message to @O-MetaMatrixLabs-O while the repo is private; no
+  email yet. Private vulnerability reporting will be enabled when the repo is public (owner approval).
+
+**Rejected** — `gitleaks-action` (commercial license required for some accounts).
