@@ -21,7 +21,7 @@ Produced 2026-11-26 (America/Chicago) for MetaMatrix Labs LLC, with the NSF SBIR
 | `funding/G-12-month-roadmap.md` | G. 12-month financial & operational roadmap |
 | `funding/H-funding-allocation.md` | H. Allocation proposal |
 | `funding/I-commercialization-and-licensing.md` | I. Open-core model and licensing review |
-| `funding/sbir/` | NSF SBIR Phase I package: eligibility assessment (core criteria Met, 2026-12-02), gaps and actions (incl. Louisiana resources), merit alignment, Project Pitch draft (not for submission) |
+| `funding/sbir/` | NSF SBIR Phase I package: eligibility assessment (core criteria Met, 2026-12-02), gaps and actions (incl. Louisiana resources), merit alignment, preliminary pitch draft, and `project-pitch-working-draft.md` (DRAFT — NOT FOR SUBMISSION) |
 | `funding/infrastructure-credits.md` | AWS Activate, Microsoft for Startups, Cloudflare and other no/low-cost credits |
 | `funding/llc-compatible-grants-and-sponsorships.md` | Grants and sponsorships that do not require converting an LLC to a C-corp |
 | `funding/corporate-conversion-analysis.md` | C-corp conversion tradeoffs; no conversion recommended now |

@@ -14,6 +14,8 @@ Newest first. Each entry: what was done, why, alternatives rejected, what failed
 
 **Follow-up on the same branch:** CI for the docs commit failed only on `pnpm audit --audit-level high`: GHSA-ghv9-86vm-4v8m (critical, Windows command injection) in `cross-spawn@7.0.6`, pulled by `@modelcontextprotocol/client@2.4.0`. Pinned `cross-spawn` to the patched 7.x release **7.1.2** via a `pnpm.overrides` entry. Audit is clean again; 46 tests still pass. The advisory is Windows-specific; CAPFORGE's CI and default runtime are Linux.
 
+Also added `docs/funding/sbir/project-pitch-working-draft.md` (DRAFT — NOT FOR SUBMISSION) as the cleaner text for Matthew to rewrite. Nothing has been submitted.
+
 
 ## 2026-11-26 — Phase 0/1 foundation and milestone-1 vertical slice
 
