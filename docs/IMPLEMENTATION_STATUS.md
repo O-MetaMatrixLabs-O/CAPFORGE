@@ -26,7 +26,8 @@ Last updated: 2026-12-02. The same data is served live at `GET /api/status` and 
 | Discovery | GitHub/Git repository targets | **Planned** | — |
 | Discovery | APK / PE / ELF / macOS binary targets (via REA integration) | **In research** | `docs/research/REA.md` |
 | Discovery | Web apps and undocumented APIs | **Planned** | — |
-| Discovery | Existing MCP servers as targets | **Planned** | — |
+| Discovery | HTTP/OpenAPI targets (Phase I candidate: self-hosted Gitea) | **In research** | `docs/research/phase1/targets.md` |
+| Discovery | Existing MCP servers as targets | **In research** | `docs/research/phase1/targets.md` |
 | Discovery | Hardware / IoT interfaces | **Deferred** | `ROADMAP.md` |
 | Discovery | Inspection: additional probes (e.g. sqlite3 .help) with evidence + provenance | **Verified** | `packages/engine/src/inspect.ts` |
 | Discovery | Help parser: sqlite3-style single-dash long options (-readonly, -safe, …) | **Tested** | `packages/engine/src/inspect.ts` |
@@ -34,7 +35,7 @@ Last updated: 2026-12-02. The same data is served live at `GET /api/status` and 
 | Reverse engineering | Static/dynamic binary analysis | **Planned** | — |
 | Harness | Declarative argv-template harness runtime (no shell, typed I/O, timeouts) | **Verified** | `packages/engine/src/harness.ts` |
 | Harness | Profile-guided synthesis (operations offered only if options observed) | **Verified** | `packages/engine/src/synthesize.ts` |
-| Harness | Automatic profile generation from help/man/docs (no human-written profile) | **Planned** | — |
+| Harness | Automatic profile generation from help/man/docs (no human-written profile) | **In research** | `docs/research/phase1/` |
 | Harness | Stateful sessions / undo (CLI-Anything style) | **Planned** | — |
 | Harness | sqlite3 adapter (read / write / schema / destructive) against the real CLI | **Verified** | `adapters/sqlite3` |
 | Harness | Fail-closed SQL statement classification (lexer + EXPLAIN opcodes) | **Verified** | `packages/engine/src/sql-classify.ts` |
@@ -56,7 +57,7 @@ Last updated: 2026-12-02. The same data is served live at `GET /api/status` and 
 | Security | Process sandbox: no shell, minimal env, scratch cwd, timeout, output cap, prlimit | **Tested** | `packages/engine/src/sandbox.ts` |
 | Security | Executable hash pinning (refuse on mismatch) | **Tested** | `packages/engine/src/harness.ts` |
 | Security | Hash-chained JSONL audit log with redacted argv | **Tested** | `packages/engine/src/audit.ts` |
-| Security | Container / namespace isolation, network egress control | **Planned** | `docs/adr/0007-sandbox-strategy.md` |
+| Security | Container / namespace isolation, network egress control | **Planned** | `docs/adr/0007-sandbox-strategy.md, docs/research/phase1/phase1-roadmap.md` |
 | Security | SBOM generation and dependency audit in CI | **In development** | `.github/workflows/ci.yml` |
 | Security | Workspace path confinement for database file inputs | **Tested** | `packages/engine/src/workspace-path.ts` |
 | Control plane | Fastify API (localhost): targets, packages, invoke, audit, status | **Tested** | `apps/server` |
@@ -65,3 +66,4 @@ Last updated: 2026-12-02. The same data is served live at `GET /api/status` and 
 | Dashboard | Forge Overview (real data from API) | **Implemented** | `apps/forge` |
 | Dashboard | Target Discovery, RE Workspace, Harness Workspace, Graph Explorer, MCP Gateway, Registry UI, Execution Monitor, Security Center, Package Mgmt, Settings | **Planned** | `apps/forge` |
 | Integrations | EIDOLON adapter | **Planned** | — |
+| Research | NSF SBIR Phase I research design (discovery vs capability generation) | **In research** | `docs/research/phase1/` |

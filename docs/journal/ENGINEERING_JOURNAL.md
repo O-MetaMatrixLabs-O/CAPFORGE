@@ -2,6 +2,20 @@
 
 Newest first. Each entry: what was done, why, alternatives rejected, what failed and how it was resolved, what is incomplete, next.
 
+## 2026-12-02 — Phase I research design (discovery vs capability generation)
+
+**Implemented (docs only, no product-feature code)**
+- Wrote `docs/research/phase1/` on branch `docs/phase1-research-design`, grounded in the jq slice on `main` and the sqlite3 adapter at `e8fe322e0b70ce173657dc4a693dab011b96d7d2` ([PR #2](https://github.com/O-MetaMatrixLabs-O/CAPFORGE/pull/2), merged to `main` 2026-12-02 at 11:37 p.m. America/Chicago). [PR #3](https://github.com/O-MetaMatrixLabs-O/CAPFORGE/pull/3) merged at 11:43 p.m. the same evening. This branch was rebased onto that `main`.
+- Verified taxonomy counts against the PR #2 code and tests. Corrections: 40 sqlite3 options are *parsed* help lines, not all 43 dash-leading lines; 103 discovered items are not capabilities; generated operations = 0; 67 tests are the full suite at `e8fe322`, not sqlite-only.
+- Defined a falsifiable hypothesis, proposed (not achieved) quantitative objectives, an experiment protocol, benchmarks, additional targets (Gitea OpenAPI; existing MCP server via a broker), related work from sources actually opened, and a 6–12 month roadmap with filesystem and network sandboxing as a critical workstream.
+- Revised `docs/funding/sbir/project-pitch-working-draft.md` (and the `/workspace/capforge-docs` working copy) to this direction, still marked **DRAFT — NOT FOR SUBMISSION**, within NSF character limits.
+
+**Rejected** — treating the 103 sqlite3 discoveries as capabilities; inferring engineering hours from git history; claiming generated operations or formal classification accuracy that do not exist; merging this work into `main` without review.
+
+**Not done:** no Pitch submitted, no SAM/Research.gov registration, no corporate restructuring, no sandbox implementation, no generator implementation.
+
+**Next** — after review of this PR, re-pin the baseline SHA if the adapter changes. Sandboxing remains the highest-priority engineering gap (SYS-1).
+
 ## 2026-12-02 — Import REA audit, corrected mandate, and NSF SBIR eligibility package
 
 **Implemented (docs only, no code changes)**
