@@ -28,3 +28,5 @@
 | 2026-11-26 | Control API unauthenticated | High (if exposed) | Open — loopback enforced; auth in M3 |
 | 2026-11-26 | Calls rejected by MCP SDK input validation are not audited | Low | Open |
 | 2026-11-26 | Next.js pulls LGPL-3.0 `sharp-libvips` (optional) | Licensing | Open — before any distribution |
+| 2026-12-02 | `cross-spawn@7.0.6` (via MCP client 2.4.0) GHSA-ghv9-86vm-4v8m critical, Windows batch injection | High (Windows only) | Fixed: `pnpm.overrides` pins `cross-spawn@7.1.2` |
+

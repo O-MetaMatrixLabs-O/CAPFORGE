@@ -2,7 +2,7 @@
   "name": "capforge",
   "private": true,
   "version": "0.1.0",
-  "description": "CAPFORGE — Capabilities Forge. Software capability discovery, harness generation, capability packages and native MCP integration.",
+  "description": "CAPFORGE \u2014 Capabilities Forge. Software capability discovery, harness generation, capability packages and native MCP integration.",
   "license": "Apache-2.0",
   "type": "module",
   "packageManager": "pnpm@10.34.6",
@@ -33,5 +33,10 @@
     "@capforge/capability-spec": "workspace:*",
     "@capforge/bridge-mcp": "workspace:*",
     "@modelcontextprotocol/client": "2.4.0"
+  },
+  "pnpm": {
+    "overrides": {
+      "cross-spawn": "7.1.2"
+    }
   }
 }
