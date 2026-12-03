@@ -33,7 +33,7 @@ argv/schema boundaries, mutation testing, performance baselines, Windows/macOS r
 
 `pnpm install --frozen-lockfile`, `pnpm lint`, `pnpm typecheck` and `pnpm test:coverage` all passed: 23 files, 326 tests. 211 of those are parametrized cases of the 97-statement SQL corpus (run twice: classifier and end to end), so the number overstates breadth; 115 are individual behaviour tests. `pnpm demo` also passed. CI results are on the pull request.
 
-**Coverage** (v8, `pnpm test:coverage`, measured not enforced; no threshold yet): statements 87.4% (1323/1513), branches 78.1% (847/1084), functions 91.5% (195/213), lines 91.4% (1213/1327). Included: `packages/*`, `adapters/*`, `apps/server`. Not measured: code that only runs in subprocesses (the `capforge-mcp` bin and tests that spawn it) and the Forge UI. CI prints the same summary to the job summary on Node 24 (`scripts/coverage-summary.ts`).
+**Coverage** (v8, `pnpm test:coverage`, measured not enforced; no threshold yet): statements 87.4% (about 1322/1513), branches 78.1% (847/1084), functions 91.5% (195/213), lines 91.3% (about 1212/1327); the covered-line counts move by a line or two between runs because some concurrency paths are timing dependent. Included: `packages/*`, `adapters/*`, `apps/server`. Not measured: code that only runs in subprocesses (the `capforge-mcp` bin and tests that spawn it) and the Forge UI. CI prints the same summary to the job summary on Node 24 (`scripts/coverage-summary.ts`).
 
 ## sqlite3 adapter
 
