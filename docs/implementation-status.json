@@ -43,9 +43,15 @@
     },
     {
       "area": "Discovery",
+      "feature": "HTTP/OpenAPI targets (Phase I candidate: self-hosted Gitea)",
+      "status": "In research",
+      "where": "docs/research/phase1/targets.md"
+    },
+    {
+      "area": "Discovery",
       "feature": "Existing MCP servers as targets",
-      "status": "Planned",
-      "where": ""
+      "status": "In research",
+      "where": "docs/research/phase1/targets.md"
     },
     {
       "area": "Discovery",
@@ -92,8 +98,8 @@
     {
       "area": "Harness",
       "feature": "Automatic profile generation from help/man/docs (no human-written profile)",
-      "status": "Planned",
-      "where": ""
+      "status": "In research",
+      "where": "docs/research/phase1/"
     },
     {
       "area": "Harness",
@@ -225,7 +231,7 @@
       "area": "Security",
       "feature": "Container / namespace isolation, network egress control",
       "status": "Planned",
-      "where": "docs/adr/0007-sandbox-strategy.md"
+      "where": "docs/adr/0007-sandbox-strategy.md, docs/research/phase1/phase1-roadmap.md"
     },
     {
       "area": "Security",
@@ -274,6 +280,12 @@
       "feature": "EIDOLON adapter",
       "status": "Planned",
       "where": ""
+    },
+    {
+      "area": "Research",
+      "feature": "NSF SBIR Phase I research design (discovery vs capability generation)",
+      "status": "In research",
+      "where": "docs/research/phase1/"
     }
   ]
 }

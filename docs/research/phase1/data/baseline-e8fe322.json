@@ -1,0 +1,82 @@
+{
+  "recordedAt": "2026-12-02",
+  "timezone": "America/Chicago",
+  "pin": {
+    "gitCommit": "e8fe322e0b70ce173657dc4a693dab011b96d7d2",
+    "gitRef": "origin/feat/sqlite-adapter",
+    "pullRequest": "https://github.com/O-MetaMatrixLabs-O/CAPFORGE/pull/2",
+    "originMainAtBranchCreation": "a086053610caf15554009ad3916348b02eebcdf8",
+    "note": "PR #2 was merged to main 2026-12-02 at 11:37 p.m. America/Chicago (merge commit f7302cc). The baseline remains pinned to the adapter commit e8fe322, which is an ancestor of main. Re-measure if the adapter later changes."
+  },
+  "binaries": {
+    "sqlite3": {
+      "path": "/usr/bin/sqlite3",
+      "versionString": "3.46.1 2024-08-13 09:16:08 c9c2ab54ba1f5f46360f1b4f35d849cd3f080e6fc2b6c60e91b16c63f69aalt1 (64-bit)",
+      "reportedVersion": "3.46.1",
+      "debianPackage": "3.46.1-7+deb13u2",
+      "sha256": "01e2610becea4b6e85b14e905a05ccfaf418f4b715f3c7641fc2fd5fc9df5da9"
+    },
+    "jq": {
+      "path": "/usr/bin/jq",
+      "versionString": "jq-1.7",
+      "sha256": "b0b41584d8c82894b00e6963b1ec25ee8a22645993796eb373fea831c34a30be"
+    }
+  },
+  "sqlite3": {
+    "helpDashLeadingLines": 43,
+    "unparsedHelpLines": [
+      { "flag": "--", "reason": "end-of-options delimiter; parser requires a letter after the dashes" },
+      {
+        "flag": "-A ARGS...",
+        "reason": "SINGLE_DASH_LONG does not accept a single uppercase letter followed by ARGS... in this form (parser gap)"
+      },
+      { "flag": "-[no]header", "reason": "bracket optional-prefix syntax is not in the help-parser regexes" }
+    ],
+    "observedOptions": 40,
+    "dotCommandsUnique": 63,
+    "generatedOperations": 0,
+    "manuallyImplementedOperations": 7,
+    "operations": [
+      { "id": "sqlite3.version", "permissions": ["read"], "validationCases": 1, "defaultMcpVisible": true },
+      { "id": "sqlite3.list_tables", "permissions": ["read"], "validationCases": 1, "defaultMcpVisible": true },
+      { "id": "sqlite3.table_info", "permissions": ["read"], "validationCases": 1, "defaultMcpVisible": true },
+      { "id": "sqlite3.query", "permissions": ["read"], "validationCases": 8, "defaultMcpVisible": true },
+      { "id": "sqlite3.execute", "permissions": ["write"], "validationCases": 3, "defaultMcpVisible": false },
+      { "id": "sqlite3.schema_change", "permissions": ["schema"], "validationCases": 2, "defaultMcpVisible": false },
+      { "id": "sqlite3.destructive", "permissions": ["destructive"], "validationCases": 1, "defaultMcpVisible": false }
+    ],
+    "validationCasesTotal": 17,
+    "validationCasesPassed": 17,
+    "defaultMcpVisibleTools": 4,
+    "notExposedRecorded": 32,
+    "usedFlags": 8,
+    "excludedOptions": 16,
+    "discoveredInterfaceElements": 103,
+    "discoveredInterfaceElementsAreCapabilities": false
+  },
+  "jq": {
+    "helpDashLeadingLines": 30,
+    "unparsedHelpLines": [
+      { "flag": "--slurpfile name file", "reason": "parser requires two or more spaces before the description (RE-2)" },
+      { "flag": "--", "reason": "end-of-options delimiter; parser requires a letter after the dashes" }
+    ],
+    "observedOptions": 28,
+    "generatedOperations": 0,
+    "manuallyImplementedOperations": 4,
+    "operations": [
+      { "id": "jq.version", "permissions": ["read"], "validationCases": 1, "defaultMcpVisible": true },
+      { "id": "jq.eval", "permissions": ["read"], "validationCases": 9, "defaultMcpVisible": true },
+      { "id": "jq.validate_json", "permissions": ["read"], "validationCases": 2, "defaultMcpVisible": true },
+      { "id": "jq.eval_to_artifact", "permissions": ["write"], "validationCases": 3, "defaultMcpVisible": false }
+    ],
+    "validationCasesTotal": 15,
+    "validationCasesPassed": 15,
+    "defaultMcpVisibleTools": 3
+  },
+  "testsAtPin": {
+    "files": 14,
+    "passed": 67,
+    "failed": 0,
+    "note": "This is the full monorepo suite at e8fe322 (jq + sqlite3 + engine + MCP + docs-sync), not 67 sqlite-only tests."
+  }
+}

@@ -21,6 +21,7 @@ REA identity: **`https://github.com/morluto/rea`** (MIT, npm `rea-agents`) — t
 | [SYNTHESIS.md](SYNTHESIS.md) | What CAPFORGE adopts, adapts and rejects |
 | [sources.md](sources.md) | Every external URL consulted, with access result |
 | [IMPORTED-DRAFTS-README.md](IMPORTED-DRAFTS-README.md) | Index of the research/whitepaper/funding drafts imported into `docs/` |
+| [phase1/](phase1/README.md) | NSF SBIR Phase I research design (2026-12-02): sqlite3/jq baseline, taxonomy, hypothesis, experiments, benchmarks, targets, novelty, roadmap. Not a funding submission. |
 
 The two independent passes on REA and CLI-Anything are kept side by side deliberately; where they disagree, the
 discrepancy should be resolved in an issue rather than silently edited.
