@@ -2,6 +2,26 @@
 
 Newest first. Each entry: what was done, why, alternatives rejected, what failed and how it was resolved, what is incomplete, next.
 
+## 2026-12-03 — P1 "Reliable core" fixes from the hands-on audit
+
+**Implemented** (branch `fix/p1-reliable-core`, stacked on the P0 branch; tests written first for the race, stale cache and sqlite REST bugs and watched failing before the fixes)
+- Audit log: `withFileLock` (lockfile created with `O_EXCL`, owner pid inside, stale-owner takeover) around every append, last record re-read from the end of the file under the lock. Proven with five real processes appending 20 records each (100 records, valid chain, unique seq). Failed before the fix. Corrupt last line now throws `AUDIT_CORRUPT` instead of resetting the chain to genesis (the old `init()` swallowed read errors).
+- Package builds: version allocation + compile + install under a registry build lock; unique build dirs (uuid) removed after install; registry index written via temp file + rename, installs staged then renamed, all index updates locked; `latest` = highest semver. Harness cache keyed by version. Reproductions before the fix: 3 parallel builds gave 201/500/500; a version installed behind the server's back was ignored; `0.9.0` beat `0.10.0`.
+- sqlite3 over REST: each sqlite3 package's workspace (`workspaces/<package>`) is seeded once with `demo.db` using the target's pinned sqlite3; the validation scratch copy (which holds rows validation inserted) is separate. Response includes `workspace`.
+- MCP: `Harness.unavailable()` / `usableOperations()`; tools needing approval without `--approve`, or a workspace without `--workspace`, are not listed; reasons go to server instructions and stderr.
+- SQL: plan analysis tracks ephemeral cursors (see ADR-0012 update). The three false positives from the audit now pass; every refusal explains itself; `SQL_ERROR` vs `SQL_REJECTED`; `EXPLAIN` through `sqlite3.query` now returns JSON (`-cmd ".explain off"`; the old result was a parse failure). Building the corpus found that `PRAGMA query_only(0)` was classified read (harmless in practice: `-readonly`, one statement) and that `edit()`/`fts3_tokenizer()` were not blocked; fixed.
+- REST errors: Fastify client errors mapped to 400/413/415/404 with stable codes; `text/plain` parser removed so a wrong content type is a clean 415; unknown routes use the standard error shape.
+- Coverage: `@vitest/coverage-v8` 5.1.2 (dev), `pnpm test:coverage`, CI summary. `pnpm audit` clean.
+
+**Decisions** — lock file with pid + age rather than a new dependency (`proper-lockfile`); advisory, local only. Hide unusable MCP tools rather than mark them (an agent cannot act on a "this will fail" tool and listing it invites retries). Rejected: relying on a SQL parser library; weakening the read check to "allow all ephemeral-looking opcodes" (the cursor-ownership check is what keeps it provable).
+
+**What failed / resolved** — a first lock-takeover draft used `rm(lock.stale-*)` which does not glob; replaced with an explicit rename-aside-then-delete after re-checking the lock content. The takeover race is narrowed, not eliminated (documented in `file-lock.ts`). The forged package's workspace contains validation leftovers (`cherry` row), so corpus tests seed their own pristine database.
+
+**Not done / deferred**
+- Known limits: the file lock is advisory and local-only (no NFS guarantees); the SQL write/destructive WHERE heuristic is unchanged; REST has no approval flow; the target registry (in-memory targets) is still lost on restart; real sandboxing (ADR-0007) is next.
+- Out of scope for this PR by agreement: CLI UX (stack traces, `--help`, a `capforge` CLI) and UI pages.
+- Coverage is informational only; subprocess-run code (the MCP bin) is not measured.
+
 ## 2026-12-03 — P0 "Truth and safety" fixes from the hands-on audit
 
 **Implemented** (branch `fix/p0-truth-and-safety`; audit report in `/workspace/capforge-docs/polish/AUDIT-2026-12-03.md`)

@@ -11,7 +11,7 @@ import { Ajv2020 } from "ajv/dist/2020.js";
 import type { AuditSink } from "./audit.ts";
 import { type ExecutionProvider, processExecutionProvider } from "./interfaces.ts";
 import { assertSafeJqFilter } from "./jq-filter.ts";
-import type { Policy } from "./policy.ts";
+import { needsApproval, type Policy } from "./policy.ts";
 import { assertAllowedSqlClass, classifySql } from "./sql-classify.ts";
 import { CapforgeError, canonicalJson, sha256, sha256File } from "./util.ts";
 import { resolveWorkspaceFile } from "./workspace-path.ts";
@@ -75,6 +75,30 @@ export class Harness {
   /** Operations the current policy allows a client to see. */
   visibleOperations(): Operation[] {
     return this.map.operations.filter((op) => this.policy.isVisible(op));
+  }
+
+  /**
+   * Why a client of this harness could never successfully call `op` right now, or null when it can.
+   * `policy`: not granted or its permission class is not allowed (deny by default, intentionally invisible).
+   * `approval`: needs approval and the operator did not pre-approve it, so every call would be refused
+   * (MCP and REST callers cannot approve themselves). `workspace`: needs a workspace directory and none is configured.
+   */
+  unavailable(op: Operation): { kind: "policy" | "approval" | "workspace"; reason: string } | null {
+    if (!this.policy.isVisible(op)) {
+      return { kind: "policy", reason: "not granted or its permission class is not allowed by policy" };
+    }
+    if (needsApproval(op) && !this.policy.isPreApproved(op)) {
+      return { kind: "approval", reason: `requires approval and ${op.id} is not pre-approved (--approve ${op.id})` };
+    }
+    if (op.execution.guards?.workspacePath && !this.workspaceDir) {
+      return { kind: "workspace", reason: "needs a workspace directory and none is configured (--workspace <dir>)" };
+    }
+    return null;
+  }
+
+  /** Operations that are visible under policy and can actually succeed; what a tool list should offer. */
+  usableOperations(): Operation[] {
+    return this.map.operations.filter((op) => this.unavailable(op) === null);
   }
 
   async invoke(operationId: string, input: unknown, ctx: InvocationContext): Promise<InvocationResult> {

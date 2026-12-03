@@ -6,8 +6,8 @@
  *        [--approve op] [--audit file.jsonl] [--artifacts dir] [--workspace dir] [--principal name]
  *
  * State defaults to an absolute directory that does not depend on the working directory:
- * $CAPFORGE_HOME, else ~/.capforge/mcp (audit/mcp.jsonl, artifacts/). Do not point two servers that run at the
- * same time at one audit file: cross-process hash-chain safety is not implemented yet.
+ * $CAPFORGE_HOME, else ~/.capforge/mcp (audit/mcp.jsonl, artifacts/). Several servers may share one audit file:
+ * appends are file-locked and the hash chain stays valid across processes.
  *
  * Defaults are least-privilege: only operations that need no approval are granted, only the `read`
  * permission class is allowed, nothing is pre-approved. stdout is the protocol channel; logs go to stderr.
@@ -17,7 +17,7 @@ import { parseArgs } from "node:util";
 import { PermissionClass } from "@capforge/capability-spec";
 import { Harness, JsonlAuditLog, loadPackage, needsApproval, Policy, stateHome } from "@capforge/engine";
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
-import { createCapabilityMcpServer } from "../index.ts";
+import { createCapabilityMcpServer, withheldOperations } from "../index.ts";
 
 const { values } = parseArgs({
   options: {
@@ -73,8 +73,9 @@ console.error(
   `capforge-mcp: serving ${pkg.manifest.metadata.name}@${pkg.manifest.metadata.version} ` +
     `(${
       harness
-        .visibleOperations()
+        .usableOperations()
         .map((o) => o.id)
-        .join(", ") || "no operations visible"
+        .join(", ") || "no operations offered"
     }) on stdio; audit log: ${auditPath}`,
 );
+for (const w of withheldOperations(harness)) console.error(`capforge-mcp: not offering ${w.id}: ${w.reason}`);

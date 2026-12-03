@@ -55,7 +55,11 @@ const commonFailures = [
   {
     code: "SQL_REJECTED",
     description:
-      "The statement was rejected by fail-closed classification (multi-statement, dot-command, ATTACH, blocked function, unclassifiable, or opcode mismatch).",
+      "CAPFORGE policy refused the statement (multi-statement, dot-command, ATTACH, blocked function, unclassifiable, or its plan is not read-only). The message says why.",
+  },
+  {
+    code: "SQL_ERROR",
+    description: "SQLite itself could not prepare the statement (syntax error, unknown table or column).",
   },
   {
     code: "SQL_CLASS_DENIED",
@@ -229,6 +233,9 @@ export const sqlite3Profile: AdapterProfile = AdapterProfile.parse({
           { kind: "literal", value: "-json" },
           { kind: "literal", value: "-cmd" },
           { kind: "literal", value: "PRAGMA query_only=ON" },
+          // EXPLAIN output is a plain table in the sqlite3 shell unless this is off; with it off, -json applies.
+          { kind: "literal", value: "-cmd" },
+          { kind: "literal", value: ".explain off" },
           { kind: "literal", value: "--" },
           { kind: "input", name: "database" },
           { kind: "input", name: "sql" },

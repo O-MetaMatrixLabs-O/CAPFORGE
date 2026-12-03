@@ -2,10 +2,12 @@
  * CAPFORGE Control Plane API. Single process, localhost-only by default (see ADR-0003, THREAT_MODEL.md).
  * No authentication yet: the API must not be exposed beyond the loopback interface (Planned: tokens/OIDC).
  */
-import { mkdir, readFile } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
+import { existsSync } from "node:fs";
+import { mkdir, readFile, rm } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { jqProfile } from "@capforge/adapter-jq";
-import { seedSqliteWorkspace, sqlite3Profile } from "@capforge/adapter-sqlite3";
+import { DEMO_DB, seedSqliteWorkspace, sqlite3Profile } from "@capforge/adapter-sqlite3";
 import {
   type AdapterProfile,
   type CapabilityMap,
@@ -64,16 +66,52 @@ export async function buildApp(config: ServerConfig): Promise<FastifyInstance> {
   const auditPath = join(config.home, "audit", "rest.jsonl");
   const audit = new JsonlAuditLog(auditPath);
   const targets = new Map<string, TargetRecord>();
-  const harnesses = new Map<string, Harness>();
+  const harnesses = new Map<string, { version: string; harness: Harness }>();
 
-  app.setErrorHandler((err: Error & { statusCode?: number; validation?: unknown }, _req, reply) => {
+  /** Fastify's own client errors (bad JSON, wrong content type, body too large, ...) mapped to stable codes. */
+  const CLIENT_ERROR_CODES: Record<string, { status: number; code: string }> = {
+    FST_ERR_CTP_INVALID_JSON_BODY: { status: 400, code: "INVALID_JSON" },
+    FST_ERR_CTP_EMPTY_JSON_BODY: { status: 400, code: "INVALID_JSON" },
+    FST_ERR_CTP_INVALID_CONTENT_LENGTH: { status: 400, code: "INVALID_REQUEST" },
+    FST_ERR_CTP_INVALID_MEDIA_TYPE: { status: 415, code: "UNSUPPORTED_MEDIA_TYPE" },
+    FST_ERR_CTP_BODY_TOO_LARGE: { status: 413, code: "BODY_TOO_LARGE" },
+  };
+  const STATUS_CODES: Record<number, string> = {
+    400: "INVALID_REQUEST",
+    404: "NOT_FOUND",
+    405: "METHOD_NOT_ALLOWED",
+    408: "REQUEST_TIMEOUT",
+    413: "BODY_TOO_LARGE",
+    415: "UNSUPPORTED_MEDIA_TYPE",
+  };
+
+  // JSON API: Fastify also parses text/plain into a string by default, which would turn a wrong content type
+  // into a confusing schema error. Removing it makes anything but application/json a clean 415.
+  app.removeContentTypeParser("text/plain");
+
+  app.setNotFoundHandler((req, reply) =>
+    reply
+      .status(404)
+      .send({ error: { code: "NOT_FOUND", message: `no route for ${req.method} ${req.url.split("?")[0]}` } }),
+  );
+
+  app.setErrorHandler((err: Error & { statusCode?: number; code?: string; validation?: unknown }, _req, reply) => {
     if (err instanceof CapforgeError) {
       const status = err.code.endsWith("NOT_FOUND") ? 404 : err.code === "REGISTRY_CONFLICT" ? 409 : 400;
       return reply.status(status).send({ error: { code: err.code, message: err.message } });
     }
     if (err.validation) return reply.status(400).send({ error: { code: "INVALID_REQUEST", message: err.message } });
+    const status = err.statusCode ?? 500;
+    if (status >= 400 && status < 500) {
+      const mapped = (err.code && CLIENT_ERROR_CODES[err.code]) || {
+        status,
+        code: STATUS_CODES[status] ?? "INVALID_REQUEST",
+      };
+      app.log.info({ code: err.code, status: mapped.status }, "client error");
+      return reply.status(mapped.status).send({ error: { code: mapped.code, message: err.message } });
+    }
     app.log.error(err);
-    return reply.status(err.statusCode ?? 500).send({ error: { code: "INTERNAL", message: "internal error" } });
+    return reply.status(500).send({ error: { code: "INTERNAL", message: "internal error" } });
   });
 
   app.get("/api/health", async () => ({ status: "ok", service: "capforge-server", version: "0.1.0" }));
@@ -137,21 +175,36 @@ export async function buildApp(config: ServerConfig): Promise<FastifyInstance> {
     const rec = targets.get(req.params.id);
     if (!rec) throw new CapforgeError("TARGET_NOT_FOUND", "unknown target");
     const name = `${rec.map.target.name}-capabilities`;
-    const existing = (await registry.list()).filter((e) => e.name === name);
-    const version = `0.1.${existing.length}`;
-    const outDir = join(config.home, "build-packages", `${name}-${version}-${Date.now()}`);
-    const pkg = await compilePackage({
-      map: rec.map,
-      report: rec.report,
-      cases: ADAPTERS[rec.adapter]?.cases ?? [],
-      outDir,
-      name,
-      version,
-      description: `CAPFORGE capability package for ${rec.map.target.name}`,
+    // Version allocation, compile and install happen under the registry build lock so parallel requests (or
+    // another server process on the same state directory) cannot allocate the same version or build directory.
+    const { entry, workspace } = await registry.withBuildLock(async () => {
+      const version = await registry.nextVersion(name);
+      const outDir = join(config.home, "build-packages", `${name}-${version}-${randomUUID()}`);
+      try {
+        const pkg = await compilePackage({
+          map: rec.map,
+          report: rec.report,
+          cases: ADAPTERS[rec.adapter]?.cases ?? [],
+          outDir,
+          name,
+          version,
+          description: `CAPFORGE capability package for ${rec.map.target.name}`,
+        });
+        const installed = await registry.install(pkg.dir);
+        // The package's workspace is the directory its harness serves. Seed it once (never overwrite existing
+        // data) so operations that need a database work out of the box.
+        const workspaceDir = join(config.home, "workspaces", name);
+        await mkdir(workspaceDir, { recursive: true });
+        if (rec.adapter === "sqlite3" && !existsSync(join(workspaceDir, DEMO_DB))) {
+          await seedSqliteWorkspace(workspaceDir, DEMO_DB, rec.map.target.executablePath);
+        }
+        return { entry: installed, workspace: workspaceDir };
+      } finally {
+        await rm(outDir, { recursive: true, force: true });
+      }
     });
-    const entry = await registry.install(pkg.dir);
     rec.packageName = name;
-    return reply.status(201).send(entry);
+    return reply.status(201).send({ ...entry, workspace });
   });
 
   app.get("/api/packages", async () => registry.list());
@@ -221,10 +274,17 @@ export async function buildApp(config: ServerConfig): Promise<FastifyInstance> {
     return { total: records.length, chain: verifyAuditChain(records), records: records.slice(-limit).reverse() };
   });
 
+  /**
+   * Harness for the latest installed version of a package. The cache is keyed by the version it was built from,
+   * so installing a newer version (from this server, another process, or the registry CLI) is picked up on the
+   * next call instead of serving a stale package.
+   */
   async function harnessFor(name: string): Promise<Harness> {
+    const entry = await registry.latest(name);
+    if (!entry) throw new CapforgeError("REGISTRY_NOT_FOUND", `${name} is not installed`);
     const cached = harnesses.get(name);
-    if (cached) return cached;
-    const pkg: LoadedPackage = await registry.get(name);
+    if (cached && cached.version === entry.version) return cached.harness;
+    const pkg: LoadedPackage = await registry.get(name, entry.version);
     const workspaceDir = join(config.home, "workspaces", name);
     await mkdir(workspaceDir, { recursive: true });
     const harness = new Harness({
@@ -234,7 +294,7 @@ export async function buildApp(config: ServerConfig): Promise<FastifyInstance> {
       artifactDir: join(config.home, "artifacts", name),
       workspaceDir,
     });
-    harnesses.set(name, harness);
+    harnesses.set(name, { version: entry.version, harness });
     return harness;
   }
 

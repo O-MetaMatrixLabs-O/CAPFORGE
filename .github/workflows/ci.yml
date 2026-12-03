@@ -38,7 +38,10 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
       - run: pnpm typecheck
-      - run: pnpm test
+      - run: pnpm test:coverage
+      - name: Coverage summary (informational, no threshold)
+        if: matrix.node == 24 && always()
+        run: node scripts/coverage-summary.ts >> "$GITHUB_STEP_SUMMARY" || true
       - name: Vertical-slice demo (real jq, real MCP stdio client)
         run: pnpm demo
 

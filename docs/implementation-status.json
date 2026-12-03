@@ -115,9 +115,9 @@
     },
     {
       "area": "Harness",
-      "feature": "Fail-closed SQL statement classification (lexer + EXPLAIN opcodes)",
+      "feature": "Fail-closed SQL statement classification (lexer + EXPLAIN plan analysis with ephemeral-cursor tracking; every refusal says why; SQL_ERROR vs SQL_REJECTED)",
       "status": "Verified",
-      "where": "packages/engine/src/sql-classify.ts"
+      "where": "packages/engine/src/sql-classify.ts, tests/helpers/sql-corpus.ts"
     },
     {
       "area": "Compiler",
@@ -169,6 +169,12 @@
     },
     {
       "area": "MCP",
+      "feature": "Tools that can never succeed (approval-gated but not pre-approved, workspace needed but absent) are not offered; reasons are in the server instructions",
+      "status": "Tested",
+      "where": "tests/integration/mcp-availability.test.ts"
+    },
+    {
+      "area": "MCP",
       "feature": "Prompts",
       "status": "Planned",
       "where": ""
@@ -193,7 +199,7 @@
     },
     {
       "area": "Registry",
-      "feature": "Local file registry: install/list/search/get/remove(confirm)",
+      "feature": "Local file registry: install/list/search/get/remove(confirm); locked, atomic index and installs; latest = highest semver",
       "status": "Tested",
       "where": "packages/registry"
     },
@@ -223,9 +229,9 @@
     },
     {
       "area": "Security",
-      "feature": "Hash-chained JSONL audit log with redacted argv",
+      "feature": "Hash-chained JSONL audit log with redacted argv; safe for several processes sharing one file (file lock + tail re-read; fails closed on a corrupt tail)",
       "status": "Tested",
-      "where": "packages/engine/src/audit.ts"
+      "where": "packages/engine/src/audit.ts, packages/engine/src/file-lock.ts"
     },
     {
       "area": "Security",
@@ -238,6 +244,12 @@
       "feature": "SBOM generation and dependency audit in CI (SBOM uploaded as a CI artifact; no local command)",
       "status": "Implemented",
       "where": ".github/workflows/ci.yml"
+    },
+    {
+      "area": "Security",
+      "feature": "Test coverage measured in CI with v8 (informational; no threshold yet)",
+      "status": "Implemented",
+      "where": "vitest.config.ts, scripts/coverage-summary.ts"
     },
     {
       "area": "Security",
@@ -262,6 +274,24 @@
       "feature": "REST refuses approval-gated operations (no caller-set approval; no approval flow yet)",
       "status": "Tested",
       "where": "apps/server/src/app.ts"
+    },
+    {
+      "area": "Control plane",
+      "feature": "Parallel package builds are serialized under a registry lock (unique versions); harness cache follows the latest installed version",
+      "status": "Tested",
+      "where": "apps/server/src/reliability.test.ts"
+    },
+    {
+      "area": "Control plane",
+      "feature": "sqlite3 works over REST out of the box (per-package seeded workspace, demo.db)",
+      "status": "Tested",
+      "where": "apps/server/src/reliability.test.ts"
+    },
+    {
+      "area": "Control plane",
+      "feature": "Bad JSON, wrong content type, oversized body and unknown routes return 400/415/413/404 with stable error codes",
+      "status": "Tested",
+      "where": "apps/server/src/errors.test.ts"
     },
     {
       "area": "Control plane",

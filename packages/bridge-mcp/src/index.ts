@@ -3,8 +3,10 @@
  *
  * Every tool handler calls the shared Harness directly (no shell translation, no per-protocol logic):
  * authorization, input/output validation, sandboxing and auditing are identical to every other surface.
- * Capability filtering: only operations visible under the session policy are registered, so ungranted
- * operations are neither listed nor callable.
+ * Capability filtering: only operations that are visible under the session policy AND can actually succeed are
+ * registered, so ungranted operations are neither listed nor callable, and tools that every call would refuse
+ * (approval-gated but not pre-approved, or needing a workspace that is not configured) are not offered either.
+ * What was left out because of approval or workspace, and why, is stated in the server instructions.
  */
 import type { Operation } from "@capforge/capability-spec";
 import type { Harness } from "@capforge/engine";
@@ -32,18 +34,32 @@ export function toolAnnotations(op: Operation) {
   };
 }
 
+/** Operations that policy allows but that cannot succeed as configured, with the reason (for logs and instructions). */
+export function withheldOperations(harness: Harness): { id: string; reason: string }[] {
+  const out: { id: string; reason: string }[] = [];
+  for (const op of harness.map.operations) {
+    const u = harness.unavailable(op);
+    if (u && u.kind !== "policy") out.push({ id: op.id, reason: u.reason });
+  }
+  return out;
+}
+
 export function createCapabilityMcpServer(opts: CapabilityMcpOptions): McpServer {
   const { harness } = opts;
+  const withheld = withheldOperations(harness);
   const server = new McpServer(
     { name: `capforge-${harness.map.target.name}`, version: BRIDGE_VERSION },
     {
       instructions:
         `CAPFORGE capability server for ${harness.map.target.name} ${harness.map.target.version ?? ""}. ` +
-        "Tools execute the real application inside the CAPFORGE harness. Every call is authorized and audited.",
+        "Tools execute the real application inside the CAPFORGE harness. Every call is authorized and audited." +
+        (withheld.length
+          ? ` Not offered because they could not succeed as configured: ${withheld.map((w) => `${w.id} (${w.reason})`).join("; ")}.`
+          : ""),
     },
   );
 
-  for (const op of harness.visibleOperations()) {
+  for (const op of harness.usableOperations()) {
     server.registerTool(
       op.id,
       {
@@ -95,8 +111,8 @@ export function createCapabilityMcpServer(opts: CapabilityMcpOptions): McpServer
   return server;
 }
 
-/** The capability map, restricted to operations visible under the current policy. */
+/** The capability map, restricted to the operations offered as tools. */
 function visibleMap(harness: Harness) {
-  const visible = new Set(harness.visibleOperations().map((o) => o.id));
+  const visible = new Set(harness.usableOperations().map((o) => o.id));
   return { ...harness.map, operations: harness.map.operations.filter((o) => visible.has(o.id)) };
 }
