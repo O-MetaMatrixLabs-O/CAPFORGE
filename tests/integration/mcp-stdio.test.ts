@@ -3,6 +3,7 @@
  * discovers and invokes an authorized CAPFORGE operation backed by the real jq binary, cannot see or call
  * ungranted operations, and every call produces a verifiable audit record.
  */
+import { existsSync } from "node:fs";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -121,5 +122,28 @@ describe("native MCP server over stdio", () => {
     const map = JSON.parse(first && "text" in first ? first.text : "{}");
     expect(map.target.name).toBe("jq");
     expect(map.operations.map((o: { id: string }) => o.id)).not.toContain("jq.eval_to_artifact");
+  });
+});
+
+describe("default state location", () => {
+  it("writes the audit log under an absolute state home, not the working directory", async () => {
+    const { dir } = await forgedJqPackage();
+    const home = await mkdtemp(join(tmpdir(), "capforge-home-"));
+    const elsewhere = await mkdtemp(join(tmpdir(), "capforge-cwd-"));
+    const transport = new StdioClientTransport({
+      command: process.execPath,
+      args: [BIN, "--package", dir],
+      cwd: elsewhere,
+      env: { PATH: process.env.PATH ?? "", CAPFORGE_HOME: home },
+      stderr: "ignore",
+    });
+    client = new Client({ name: "capforge-test-client", version: "0.0.0" });
+    await client.connect(transport);
+    const res = await client.callTool({ name: "jq.version", arguments: {} });
+    expect(res.isError).toBeFalsy();
+    const records = await readAuditLog(join(home, "audit", "mcp.jsonl"));
+    expect(records).toHaveLength(1);
+    expect(verifyAuditChain(records).valid).toBe(true);
+    expect(existsSync(join(elsewhere, ".capforge"))).toBe(false);
   });
 });

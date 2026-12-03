@@ -2,6 +2,20 @@
 
 Newest first. Each entry: what was done, why, alternatives rejected, what failed and how it was resolved, what is incomplete, next.
 
+## 2026-12-03 — P0 "Truth and safety" fixes from the hands-on audit
+
+**Implemented** (branch `fix/p0-truth-and-safety`; audit report in `/workspace/capforge-docs/polish/AUDIT-2026-12-03.md`)
+- jq filter guard (`packages/engine/src/jq-filter.ts`, `execution.guards.jqFilter`): scans the filter outside string literals (strings, `\( )` interpolation and comments handled conservatively) and rejects `import`, `include`, `modulemeta`, `get_search_list`, `input_filename`. Tests include the audit repro that read a host JSON file.
+- REST can no longer self-approve: `approved` removed from the invoke body (400 `APPROVAL_NOT_SUPPORTED`), approval-gated operations refused (403 `APPROVAL_REQUIRED`).
+- Dashboard scripts bind `127.0.0.1`; verified with `ss -ltn` and a request via the non-loopback address.
+- Default MCP and API state moved to absolute paths (`$CAPFORGE_HOME` or `~/.capforge/{mcp,server}`).
+- Docs: corrected overstated or stale claims (README audit sentence and screenshot caption, THREAT_MODEL T1/T8/T12, REST.md, MCP-BRIDGE, TESTING, ROADMAP, funding A/D, whitepaper and funding references to a GitHub "organization"; the account is a personal user account).
+
+**Not done / deferred**
+- Cross-process audit-chain safety (two servers on one audit file still fork the chain), server race conditions, REST+sqlite3 workspace bug, MCP visibility of unusable tools, SQL classifier false positives, CLI error UX and the `capforge` CLI, UI pages: planned for later PRs.
+- No branch protection (needs a paid plan or a public repository); PR-only discipline is a convention (GOVERNANCE.md).
+- The jq guard is not isolation. Real filesystem/network sandboxing remains Planned (ADR-0007).
+
 ## 2026-12-02 — Phase I research design (discovery vs capability generation)
 
 **Implemented (docs only, no product-feature code)**

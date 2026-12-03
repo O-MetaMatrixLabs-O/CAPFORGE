@@ -20,8 +20,8 @@ pnpm demo                       # full vertical slice against real jq
 ## Run the platform locally
 
 ```bash
-pnpm server                     # API on http://127.0.0.1:4317 (state in .capforge/server)
-CAPFORGE_API_URL=http://127.0.0.1:4317 pnpm forge:dev   # dashboard on http://localhost:3000
+pnpm server                     # API on http://127.0.0.1:4317 (state in ~/.capforge/server unless CAPFORGE_HOME is set)
+CAPFORGE_API_URL=http://127.0.0.1:4317 pnpm forge:dev   # dashboard on http://127.0.0.1:3000 (loopback only; no auth)
 
 # forge a package through the API
 curl -s -XPOST localhost:4317/api/targets -H 'content-type: application/json' -d '{"adapter":"jq"}'
@@ -34,7 +34,7 @@ Environment variables:
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
-| `CAPFORGE_HOME` | `.capforge/server` | Registry, audit and artifact state |
+| `CAPFORGE_HOME` | `~/.capforge/server` (API) / `~/.capforge/mcp` (`capforge-mcp`) | Registry, audit and artifact state. Absolute and independent of the working directory; a relative value is resolved once against the current directory |
 | `CAPFORGE_HOST` / `CAPFORGE_PORT` | `127.0.0.1` / `4317` | API bind (non-loopback refused unless `CAPFORGE_ALLOW_REMOTE=1`) |
 | `CAPFORGE_REST_ALLOW` | `read` | Permission classes the REST surface may execute |
 | `CAPFORGE_API_URL` | `http://127.0.0.1:4317` | Dashboard → API |
@@ -44,8 +44,12 @@ Environment variables:
 ```bash
 node packages/bridge-mcp/src/bin/capforge-mcp.ts --package <dir> \
   [--grant jq.eval,jq.version | '*'] [--allow read,write] [--approve jq.eval_to_artifact] \
-  [--audit .capforge/audit/mcp.jsonl] [--artifacts .capforge/artifacts] [--principal name]
+  [--audit <home>/audit/mcp.jsonl] [--artifacts <home>/artifacts] [--principal name]   # <home> = $CAPFORGE_HOME or ~/.capforge/mcp
 ```
+
+Do not run two servers at the same time against one audit file: cross-process hash-chain safety is not implemented (use a separate `--audit` per server).
+
+Operations that need approval are not invocable over REST (no approval flow yet); use `--approve` on the MCP server. The dashboard binds `127.0.0.1` only; to expose it deliberately run `pnpm --filter @capforge/forge exec next start -p 3000 -H <address>` and put authentication in front of it.
 
 Inspect interactively with the official inspector: `npx @modelcontextprotocol/inspector node packages/bridge-mcp/src/bin/capforge-mcp.ts --package <dir>`.
 

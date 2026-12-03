@@ -1,6 +1,6 @@
 # D. Sponsor and Partnership Proposal (Template)
 
-**Status:** Draft template. **Do not send** without Matthew's approval of the recipient and text. No partnerships exist today.
+**Status:** Draft template (accuracy updated 2026-12-03). **Do not send** without Matthew's approval of the recipient and text. No partnerships exist today.
 
 ## 1. Who this is for
 - Developer-infrastructure and cloud companies with startup or open-source programs.
@@ -30,6 +30,6 @@ Sponsorship does not buy control over the open-source roadmap, the specification
 > **Subject:** CAPFORGE — open capability specification for agent tool use (pilot inquiry)
 >
 > Hi <name>,
-> I'm building CAPFORGE at MetaMatrix Labs: an open-core toolkit that turns analysis of an application into a validated, permission-classified capability package served over MCP, CLI and SDKs from one implementation. It's early — our first vertical slice is in development — and I'm looking for <one design partner / infrastructure support / interoperability testing> with <organisation>.
+> I'm building CAPFORGE at MetaMatrix Labs: an open-core toolkit that turns analysis of an application into a validated, permission-classified capability package served over MCP, CLI and SDKs from one implementation. It's early — pre-alpha, with a local slice for two command-line tools (jq and sqlite3) working end to end using hand-written adapters, no users yet — and I'm looking for <one design partner / infrastructure support / interoperability testing> with <organisation>.
 > Our technical whitepaper (draft) is here: <link>. Would you be open to a 30-minute call in the next few weeks?
 > — Matthew Marinelli, MetaMatrix Labs LLC

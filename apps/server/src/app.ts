@@ -22,6 +22,7 @@ import {
   newId,
   Policy,
   readAuditLog,
+  stateHome,
   verifyAuditChain,
 } from "@capforge/engine";
 import { FileRegistry } from "@capforge/registry";
@@ -49,7 +50,7 @@ const STATUS_FILE = resolve(import.meta.dirname, "../../../docs/implementation-s
 
 export function configFromEnv(): ServerConfig {
   return {
-    home: resolve(process.env.CAPFORGE_HOME ?? ".capforge/server"),
+    home: stateHome("server"),
     restAllowedPermissions: (process.env.CAPFORGE_REST_ALLOW ?? "read")
       .split(",")
       .map((p) => PermissionClass.parse(p.trim())),
@@ -160,11 +161,30 @@ export async function buildApp(config: ServerConfig): Promise<FastifyInstance> {
     return { manifest: pkg.manifest, capabilityMap: pkg.map, validation: pkg.report };
   });
 
-  app.post<{ Params: { name: string; operationId: string }; Body: { input?: unknown; approved?: boolean } }>(
+  /**
+   * REST has no approval flow yet: the API is unauthenticated, so a caller-supplied `approved` flag would be
+   * self-approval. Operations that need approval are therefore always refused here (APPROVAL_REQUIRED, 403),
+   * and a body that tries to send `approved` is rejected loudly instead of being ignored.
+   */
+  app.post<{ Params: { name: string; operationId: string }; Body: { input?: unknown } }>(
     "/api/packages/:name/operations/:operationId/invoke",
     {
+      preValidation: async (req, reply) => {
+        const body = req.body;
+        if (body && typeof body === "object" && "approved" in body) {
+          return reply.status(400).send({
+            error: {
+              code: "APPROVAL_NOT_SUPPORTED",
+              message:
+                "the REST API does not accept an 'approved' field: callers cannot approve their own requests. " +
+                "Operations that need approval cannot be invoked over REST until an approval flow exists.",
+            },
+          });
+        }
+        return undefined;
+      },
       schema: {
-        body: { type: "object", additionalProperties: false, properties: { input: {}, approved: { type: "boolean" } } },
+        body: { type: "object", additionalProperties: false, properties: { input: {} } },
       },
     },
     async (req, reply) => {
@@ -172,10 +192,21 @@ export async function buildApp(config: ServerConfig): Promise<FastifyInstance> {
       const res = await harness.invoke(req.params.operationId, req.body.input ?? {}, {
         principal: `rest:${req.ip}`,
         channel: "rest",
-        approved: req.body.approved === true,
+        approved: false,
       });
       if (res.ok) return res;
-      const status = ["NOT_GRANTED", "PERMISSION_CLASS_DENIED", "APPROVAL_REQUIRED"].includes(res.error.code)
+      if (res.error.code === "APPROVAL_REQUIRED") {
+        return reply.status(403).send({
+          ...res,
+          error: {
+            code: "APPROVAL_REQUIRED",
+            message:
+              `${res.error.message}; operations that need approval cannot be invoked over REST ` +
+              "(no approval flow exists yet and the API cannot trust a caller-supplied approval)",
+          },
+        });
+      }
+      const status = ["NOT_GRANTED", "PERMISSION_CLASS_DENIED"].includes(res.error.code)
         ? 403
         : res.error.code === "UNKNOWN_OPERATION"
           ? 404

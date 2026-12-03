@@ -12,8 +12,11 @@ API and MCP tests forge a real jq package once per file (`tests/helpers/jq.ts`) 
 | Integration (real jq) | `harness.test.ts` | Typed I/O, injection resistance, schema rejection, `--arg` name validation, timeout, approval gate + no-overwrite, capability filtering, executable pin mismatch, audit redaction |
 | Integration (real jq) | `compiler.test.ts` | All operations verified; package tamper detection (modified/added files); compile refusal |
 | Integration | `packages/registry/src/registry.test.ts` | Install/conflict/search/get/confirmed removal |
-| API | `apps/server/src/app.test.ts` | Full REST flow, adapter allowlist, 403 on write class, audit chain |
+| API | `apps/server/src/app.test.ts` | Full REST flow, adapter allowlist, 403 on write class, REST cannot self-approve (`approved` rejected, gated ops refused), jq import rejected, audit chain |
 | **Acceptance (milestone 1)** | `tests/integration/mcp-stdio.test.ts` | External MCP client in a separate process over stdio: discovery, schemas, annotations, invocation, errors, invisibility of ungranted tools, operator-approved write, resources, audit |
+| Security regression | `packages/engine/src/jq-filter.test.ts` | jq module/file builtins are blocked (including a real host-file read repro), strings that merely mention the words are not, and the guard is present on both filter operations |
+| Unit + integration | `packages/engine/src/state-home.test.ts`, `tests/integration/mcp-stdio.test.ts` | Default state directory is absolute and independent of the working directory |
+| Config | `tests/forge-bind.test.ts` | Dashboard scripts bind `127.0.0.1` |
 | Docs | `tests/docs-sync.test.ts` | Generated status matrix and JSON Schemas are current |
 
 Also in CI: `pnpm demo` (end-to-end script), `pnpm forge:build`, `pnpm audit --audit-level high`, SBOM generation.
@@ -21,9 +24,9 @@ Also in CI: `pnpm demo` (end-to-end script), `pnpm forge:build`, `pnpm audit --a
 **Not yet covered (Planned):** dashboard E2E (Playwright), MCP conformance against multiple protocol versions, fuzzing of
 argv/schema boundaries, mutation testing, performance baselines, Windows/macOS runners.
 
-## Last local run (2026-11-26, Node 24.22.1, jq 1.7)
+## Last local run (2026-12-03, Node 24.22.1, jq 1.7, sqlite3 3.46.1)
 
-See the engineering journal for the recorded output; CI results are on the pull request.
+`pnpm install --frozen-lockfile`, `pnpm lint`, `pnpm typecheck` and `pnpm test` (17 files, 88 tests) all passed; CI results are on the pull request. Coverage was measured once in a scratch copy (about 81% of lines) but is not tracked in the repository or CI yet.
 
 ## sqlite3 adapter
 

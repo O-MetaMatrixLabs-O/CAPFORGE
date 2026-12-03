@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-02",
+  "updated": "2026-12-03",
   "legend": {
     "Planned": "Designed or listed; no code.",
     "In research": "Being investigated; no committed design.",
@@ -67,7 +67,7 @@
     },
     {
       "area": "Discovery",
-      "feature": "Help parser: sqlite3-style single-dash long options (-readonly, -safe, \u2026)",
+      "feature": "Help parser: sqlite3-style single-dash long options (-readonly, -safe, …)",
       "status": "Tested",
       "where": "packages/engine/src/inspect.ts"
     },
@@ -235,8 +235,8 @@
     },
     {
       "area": "Security",
-      "feature": "SBOM generation and dependency audit in CI",
-      "status": "In development",
+      "feature": "SBOM generation and dependency audit in CI (SBOM uploaded as a CI artifact; no local command)",
+      "status": "Implemented",
       "where": ".github/workflows/ci.yml"
     },
     {
@@ -246,10 +246,22 @@
       "where": "packages/engine/src/workspace-path.ts"
     },
     {
+      "area": "Security",
+      "feature": "jq filter guard: module/file builtins (import, include, modulemeta, get_search_list, input_filename) rejected; stopgap, not filesystem isolation",
+      "status": "Tested",
+      "where": "packages/engine/src/jq-filter.ts"
+    },
+    {
       "area": "Control plane",
       "feature": "Fastify API (localhost): targets, packages, invoke, audit, status",
       "status": "Tested",
       "where": "apps/server"
+    },
+    {
+      "area": "Control plane",
+      "feature": "REST refuses approval-gated operations (no caller-set approval; no approval flow yet)",
+      "status": "Tested",
+      "where": "apps/server/src/app.ts"
     },
     {
       "area": "Control plane",

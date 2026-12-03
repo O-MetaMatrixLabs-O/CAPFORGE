@@ -20,7 +20,7 @@ The first-milestone vertical slice runs end to end on **jq** (MIT). A second ada
 6. **Validation** — 15 cases run against real jq; operations become `verified` only if all their cases pass.
 7. **Native MCP** — `capforge-mcp` serves the package's granted operations over stdio with the official MCP SDK v2.
 8. **External client** — a separate MCP client process discovers and invokes `jq.eval`; ungranted write tools are invisible.
-9. **Audit** — every call appends a hash-chained JSONL record with digests and redacted argv.
+9. **Audit** — every call that reaches the harness appends a hash-chained JSONL record with digests and redacted argv. Calls that the MCP SDK rejects on input-schema validation before the harness runs are **not** audited yet (task MCP-4), and two servers running at the same time must not share one audit file (cross-process chain safety is not implemented).
 
 ```bash
 pnpm install
@@ -32,6 +32,8 @@ Everything else in the mandate is tracked honestly in the [implementation status
 (also served at `GET /api/status` and shown in the dashboard). Most of the platform is **Planned**.
 
 ![Forge Overview](docs/assets/forge-overview.png)
+
+*Screenshot captured 2026-11-26 from an earlier build; it has **not** been refreshed. It shows 1 package and 2 audit rows, and the status counts have changed since. The live dashboard (`pnpm server` + `pnpm forge:dev`) is the reference.*
 
 ## Use the jq package from an MCP client
 
@@ -48,7 +50,7 @@ Client configuration (stdio), e.g. for Claude Desktop / Cursor:
 ] } } }
 ```
 
-Defaults are least-privilege: only operations needing no approval are granted, only the `read` class is allowed.
+Defaults are least-privilege: only operations needing no approval are granted, only the `read` class is allowed. Audit logs and artifacts default to an absolute state directory (`$CAPFORGE_HOME`, else `~/.capforge/mcp`), not the directory the client launches the server from. Capability packages are **trusted code until signing exists**: a package carries the executable path, argv templates and permissions, and its checksums prove integrity, not who wrote it. Only serve packages you forged yourself.
 `--grant`, `--allow read,write`, `--approve <op>` and `--workspace <dir>` (required for sqlite3 database paths) widen this explicitly.
 
 ## Repository map

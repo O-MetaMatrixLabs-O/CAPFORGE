@@ -12,7 +12,7 @@ CHANGELOG
 ## Founding Engineering Mandate & Product Development Initiative
 
 - **Organization:** MetaMatrix Labs LLC
-- **GitHub Organization:** O-MetaMatrixLabs-O
+- **GitHub Organization:** O-MetaMatrixLabs-O *(correction 2026-12-03, per the owner: `O-MetaMatrixLabs-O` is a personal GitHub **user** account, not an organization)*
 - **Repository:** CAPFORGE
 - **Product Name:** CAPFORGE — Capabilities Forge
 - **Project Classification:** Independent Open-Core Software Infrastructure

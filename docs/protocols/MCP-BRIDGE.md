@@ -18,8 +18,8 @@ Implementation: `packages/bridge-mcp` on `@modelcontextprotocol/server` 2.4.0 (s
 
 The **operator** decides at launch: `--grant` (operation ids), `--allow` (permission classes), `--approve` (pre-approved ops).
 Ungranted operations are not registered (invisible and uncallable). The handler always calls `Harness.invoke` with
-`approved: false`, so approval-requiring operations run only if pre-approved. Every call is audited with the configured
-`--principal`.
+`approved: false`, so approval-requiring operations run only if pre-approved. Every call that reaches the harness is audited with the configured
+`--principal`. Calls rejected by the MCP SDK's own input-schema validation never reach the harness and are not audited yet (MCP-4).
 
 ## Planned
 

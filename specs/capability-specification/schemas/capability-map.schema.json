@@ -589,6 +589,18 @@
                       "input",
                       "allowedClasses"
                     ]
+                  },
+                  "jqFilter": {
+                    "type": "object",
+                    "properties": {
+                      "input": {
+                        "type": "string",
+                        "pattern": "^[a-zA-Z][a-zA-Z0-9_]*$"
+                      }
+                    },
+                    "required": [
+                      "input"
+                    ]
                   }
                 }
               }

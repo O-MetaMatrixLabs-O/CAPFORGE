@@ -2,7 +2,7 @@
 
 <!-- GENERATED from docs/implementation-status.json by scripts/render-docs.ts. Do not edit by hand. -->
 
-Last updated: 2026-12-02. The same data is served live at `GET /api/status` and shown in the Forge dashboard.
+Last updated: 2026-12-03. The same data is served live at `GET /api/status` and shown in the Forge dashboard.
 
 ## Legend
 
@@ -58,9 +58,11 @@ Last updated: 2026-12-02. The same data is served live at `GET /api/status` and 
 | Security | Executable hash pinning (refuse on mismatch) | **Tested** | `packages/engine/src/harness.ts` |
 | Security | Hash-chained JSONL audit log with redacted argv | **Tested** | `packages/engine/src/audit.ts` |
 | Security | Container / namespace isolation, network egress control | **Planned** | `docs/adr/0007-sandbox-strategy.md, docs/research/phase1/phase1-roadmap.md` |
-| Security | SBOM generation and dependency audit in CI | **In development** | `.github/workflows/ci.yml` |
+| Security | SBOM generation and dependency audit in CI (SBOM uploaded as a CI artifact; no local command) | **Implemented** | `.github/workflows/ci.yml` |
 | Security | Workspace path confinement for database file inputs | **Tested** | `packages/engine/src/workspace-path.ts` |
+| Security | jq filter guard: module/file builtins (import, include, modulemeta, get_search_list, input_filename) rejected; stopgap, not filesystem isolation | **Tested** | `packages/engine/src/jq-filter.ts` |
 | Control plane | Fastify API (localhost): targets, packages, invoke, audit, status | **Tested** | `apps/server` |
+| Control plane | REST refuses approval-gated operations (no caller-set approval; no approval flow yet) | **Tested** | `apps/server/src/app.ts` |
 | Control plane | API authentication / multi-user | **Planned** | — |
 | Control plane | Database (SQLite/PostgreSQL via Drizzle) | **Deferred** | `docs/adr/0004-persistence.md` |
 | Dashboard | Forge Overview (real data from API) | **Implemented** | `apps/forge` |

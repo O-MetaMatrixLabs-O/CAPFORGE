@@ -17,6 +17,10 @@
 | Hash-chained audit, redacted argv | `packages/engine/src/audit.ts` | `policy-audit.test.ts`, `harness.test.ts` |
 | MCP capability filtering | `packages/bridge-mcp/src/index.ts` | `tests/integration/mcp-stdio.test.ts` |
 | Loopback-only API, adapter allowlist for intake | `apps/server/src/{main,app}.ts` | `app.test.ts` |
+| REST cannot self-approve: gated operations refused, `approved` body field rejected | `apps/server/src/app.ts` | `app.test.ts` |
+| jq filter guard (module/file builtins rejected; stopgap, not isolation) | `packages/engine/src/jq-filter.ts` | `jq-filter.test.ts` |
+| Loopback-only dashboard (`-H 127.0.0.1`) | `apps/forge/package.json` | `tests/forge-bind.test.ts`, checked with `ss -ltn` |
+| Absolute default audit/artifact paths | `packages/engine/src/util.ts#stateHome`, `capforge-mcp.ts` | `state-home.test.ts`, `mcp-stdio.test.ts` |
 | Dependency audit, SBOM, SHA-pinned Actions | `.github/workflows/ci.yml` | CI |
 
 ## Findings log
@@ -28,5 +32,10 @@
 | 2026-11-26 | Control API unauthenticated | High (if exposed) | Open — loopback enforced; auth in M3 |
 | 2026-11-26 | Calls rejected by MCP SDK input validation are not audited | Low | Open |
 | 2026-11-26 | Next.js pulls LGPL-3.0 `sharp-libvips` (optional) | Licensing | Open — before any distribution |
+| 2026-12-03 | `jq.eval` (class `read`) could read host `.json`/`.jq` files via jq's module system (`import ... {search:"/dir"}`) | High | Mitigated: harness `jqFilter` guard rejects module/file builtins; real isolation still Open (M3) |
+| 2026-12-03 | REST honoured a caller-set `approved` flag (self-approval when write/destructive classes enabled) | High (opt-in config) | Fixed: flag removed; gated operations refused over REST |
+| 2026-12-03 | Dashboard (`next start`) listened on all interfaces while the API is loopback-only | Medium | Fixed: scripts bind 127.0.0.1 |
+| 2026-12-03 | Two servers sharing one audit file fork the hash chain; default audit path depended on the cwd | High | Partly fixed: default path is now absolute and stable; cross-process chain safety **Open** (next PR) |
+| 2026-12-03 | Packages are trusted code: re-checksummed edits to a package's map load and bypass permissions/approval | Medium | Open — documented; signing in M3 |
 | 2026-12-02 | `cross-spawn@7.0.6` (via MCP client 2.4.0) GHSA-ghv9-86vm-4v8m critical, Windows batch injection | High (Windows only) | Fixed: `pnpm.overrides` pins `cross-spawn@7.1.2` |
 

@@ -4,6 +4,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ## [Unreleased]
 
+### Fixed (audit 2026-12-03, "Truth and safety")
+- jq: `import`, `include`, `modulemeta`, `get_search_list` and `input_filename` are rejected in filters of `jq.eval` and `jq.eval_to_artifact` (new `execution.guards.jqFilter`; error `FILTER_DENIED`). Previously a `read` operation could read any readable `.json`/`.jq` file through jq's module system. This is a stopgap, not filesystem isolation. Packages forged before this change do not carry the guard and must be re-forged.
+- REST: the caller-set `approved` field is removed. A body containing `approved` is rejected (400 `APPROVAL_NOT_SUPPORTED`) and operations that need approval are refused (403 `APPROVAL_REQUIRED`) until a real approval flow exists. **Breaking** for any client that sent `approved`.
+- Forge dashboard `dev`/`start` bind `127.0.0.1` only (previously all interfaces).
+- Default state locations are absolute and independent of the working directory: `capforge-mcp` audit/artifacts now default to `$CAPFORGE_HOME` or `~/.capforge/mcp` (was `./.capforge/...`), and the API home defaults to `~/.capforge/server` (was `./.capforge/server`). The MCP startup line prints the audit path.
+- Docs corrected: audit and approval claims, jq "no host files" claim, packages-are-trusted-code note, registry description (no export), stale funding and testing notes, GitHub account described as a personal user account, README screenshot marked with its capture date.
+
 ### Added
 - sqlite3 adapter (`adapters/sqlite3`): intake and inspection of the real CLI (`-version`, `-help`, `.help`), seven operations across `read` / `write` / `schema` / `destructive` permission classes, workspace path confinement, fail-closed SQL classification (ADR-0012), validation against real sqlite3, native MCP exposure, and redacted audit records. Destructive operations require an explicit grant and approval token and are tested on a throwaway database copy.
 - Capability Specification: `schema` permission class (approval-required); `json` result mode; `sql-ident` argv token; `execution.guards` for workspace paths and SQL class enforcement; optional additional inspection probes.
