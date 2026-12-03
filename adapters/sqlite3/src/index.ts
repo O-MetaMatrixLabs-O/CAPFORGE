@@ -77,7 +77,7 @@ const writeFlags = ["-batch", "-bail", "-safe", "-nofollow", "-json"];
 
 export const sqlite3Profile: AdapterProfile = AdapterProfile.parse({
   id: "capforge.adapters.sqlite3",
-  version: "0.1.0",
+  version: "0.1.1",
   target: {
     name: "sqlite3",
     command: "sqlite3",
@@ -210,7 +210,7 @@ export const sqlite3Profile: AdapterProfile = AdapterProfile.parse({
       id: "sqlite3.query",
       title: "Read-only SQL query",
       description:
-        "Run a single read-only SQL statement (SELECT, VALUES, read PRAGMA, or EXPLAIN). The database is opened with -readonly and PRAGMA query_only=ON. Statements classified as write, schema, or destructive are rejected before sqlite3 is invoked.",
+        "Run a single read-only SQL statement (SELECT, VALUES, read PRAGMA, or EXPLAIN). The database is opened with -readonly (SQLITE_OPEN_READONLY). Statements classified as write, schema, or destructive are rejected before sqlite3 is invoked.",
       permissions: ["read"],
       sideEffects: [],
       requiresApproval: false,
@@ -231,8 +231,8 @@ export const sqlite3Profile: AdapterProfile = AdapterProfile.parse({
           { kind: "literal", value: "-safe" },
           { kind: "literal", value: "-nofollow" },
           { kind: "literal", value: "-json" },
-          { kind: "literal", value: "-cmd" },
-          { kind: "literal", value: "PRAGMA query_only=ON" },
+          // No SQL in -cmd: with -bail, sqlite3 3.54 runs the first -cmd statement and then silently skips the
+          // statement argument (exit 0, empty output). Read-only enforcement is -readonly (SQLITE_OPEN_READONLY).
           // EXPLAIN output is a plain table in the sqlite3 shell unless this is off; with it off, -json applies.
           { kind: "literal", value: "-cmd" },
           { kind: "literal", value: ".explain off" },
@@ -368,7 +368,7 @@ export const sqlite3Profile: AdapterProfile = AdapterProfile.parse({
   excludedOptions: {
     "-init": "Would run an operator-supplied SQL file before the statement; arbitrary file execution.",
     "-cmd":
-      "User-supplied -cmd is not exposed. The query operation uses a harness-controlled -cmd ('PRAGMA query_only=ON') only.",
+      "User-supplied -cmd is not exposed. The query operation uses only a harness-controlled dot-command (-cmd '.explain off'); no SQL is passed through -cmd (sqlite3 3.54 with -bail skips the statement after a SQL -cmd).",
     "-A": "Archive mode can read and write arbitrary files.",
     "-append": "Opens a database appended to an arbitrary file.",
     "-deserialize": "Loads an arbitrary serialized image.",
@@ -513,7 +513,7 @@ export const sqlite3Profile: AdapterProfile = AdapterProfile.parse({
     "SQL classification uses a comment/string-aware lexer plus SQLite's own parser via EXPLAIN opcodes (node:sqlite, with a CLI fallback). It is fail-closed but not a complete formal verifier. DELETE/UPDATE are distinguished by a syntactic WHERE clause: `DELETE FROM t WHERE 1=1` is classified as write, not destructive.",
     "VACUUM INTO is rejected (destination path confinement is not implemented). Plain VACUUM is classified as administrative and is not exposed. CREATE TRIGGER, CREATE VIRTUAL TABLE, transaction control, ATTACH/DETACH, and load_extension are rejected.",
     "Database paths are confined to an allow-listed workspace directory (relative safe segments, no symlinks, -nofollow). The process sandbox still has no general filesystem-write isolation, so unconfined path input would be dangerous; the guard is mandatory for every database operation.",
-    "Read operations open the database with -readonly, -safe, and PRAGMA query_only=ON. This is defense in depth on top of classification.",
+    "Read operations open the database with -readonly (SQLITE_OPEN_READONLY), -safe, and -nofollow. This is defense in depth on top of classification.",
     "CAPFORGE invokes the installed sqlite3 CLI. Upstream SQLite is public domain; Debian/Ubuntu packaging of the sqlite3 package is GPL-2+. The binary is not bundled or redistributed.",
     "Sandbox v0.1 is process-level (no shell, minimal env, scratch cwd, timeouts, prlimit). It does not block network or unrelated filesystem reads or writes.",
   ],

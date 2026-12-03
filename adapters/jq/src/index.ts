@@ -317,10 +317,13 @@ export const jqProfile: AdapterProfile = AdapterProfile.parse({
       operationId: "jq.eval",
       // Only the fixed variables the providers set may exist (POSIX: HOME LANG LC_ALL PATH TMPDIR, plus PWD which
       // bubblewrap always sets to the private /tmp; Windows: SystemRoot TEMP TMP USERPROFILE HOME PATH). Anything
-      // else, such as an inherited secret, would show up here. Windows' hidden "=C:" entries are ignored.
+      // else, such as an inherited secret, would show up here. Windows' hidden "=C:" entries are ignored. On a
+      // Windows runner the operating system itself adds HOMEDRIVE HOMEPATH LOGONSERVER SYSTEMDRIVE USERDOMAIN USERNAME
+      // WINDIR to a child started with a minimal environment (a plain Node child shows the same set); they are
+      // account/location names, not credentials, and are allowed explicitly.
       input: {
         filter:
-          '$ENV | keys | map(select((startswith("=") | not) and ((ascii_upcase | IN("HOME","LANG","LC_ALL","PATH","TMPDIR","PWD","SYSTEMROOT","TEMP","TMP","USERPROFILE")) | not)))',
+          '$ENV | keys | map(select((startswith("=") | not) and ((ascii_upcase | IN("HOME","LANG","LC_ALL","PATH","TMPDIR","PWD","SYSTEMROOT","TEMP","TMP","USERPROFILE","HOMEDRIVE","HOMEPATH","LOGONSERVER","SYSTEMDRIVE","USERDOMAIN","USERNAME","WINDIR")) | not)))',
         nullInput: true,
       },
       expect: { outcome: "ok", output: { results: [[]] } },

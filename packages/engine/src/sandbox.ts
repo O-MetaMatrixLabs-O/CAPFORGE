@@ -6,7 +6,7 @@
  * the network. It is used only when the operator explicitly disables the OS sandbox (`CAPFORGE_SANDBOX=off`,
  * `--no-sandbox`); the default is the bubblewrap provider in `./sandbox/bwrap.ts` (ADR-0013).
  */
-import { spawn } from "node:child_process";
+import { type ChildProcess, spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -113,6 +113,28 @@ export interface CapturedRun {
 }
 
 /**
+ * Kill a child and, on Windows, its descendants. A Windows "shim" executable (Chocolatey installs one per tool) starts
+ * the real program as a child, and `child.kill()` ends only the shim, leaving the real process running and holding the
+ * output pipes open, so a timeout would never complete. `taskkill /T /F` ends the whole tree. No shell is involved.
+ */
+export function killTree(child: ChildProcess): void {
+  if (process.platform === "win32" && child.pid !== undefined) {
+    // taskkill ends the parent too; killing the parent first would orphan the descendants it must find.
+    try {
+      const tk = spawn("taskkill", ["/pid", String(child.pid), "/T", "/F"], { windowsHide: true, stdio: "ignore" });
+      tk.on("error", () => child.kill("SIGKILL"));
+      tk.on("close", (code) => {
+        if (code !== 0) child.kill("SIGKILL");
+      });
+      return;
+    } catch {
+      /* fall through to the plain kill */
+    }
+  }
+  child.kill("SIGKILL");
+}
+
+/**
  * Spawn without a shell, capture stdout/stderr with caps, enforce the wall-clock timeout with SIGKILL.
  * `extraFds` adds pipes at fd 3, 4, …: a Buffer is written to the child (then closed); `"read"` is captured.
  */
@@ -148,7 +170,7 @@ export function spawnCaptured(
 
     const timer = setTimeout(() => {
       timedOut = true;
-      child.kill("SIGKILL");
+      killTree(child);
     }, opts.timeoutMs);
 
     const onData = (chunks: Buffer[], isOut: boolean) => (chunk: Buffer) => {
@@ -156,7 +178,7 @@ export function spawnCaptured(
       else errBytes += chunk.length;
       if ((isOut ? outBytes : errBytes) > opts.maxOutputBytes) {
         outputLimitExceeded = true;
-        child.kill("SIGKILL");
+        killTree(child);
         return;
       }
       chunks.push(chunk);

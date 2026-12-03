@@ -62,6 +62,23 @@ describe("inspection + synthesis against real sqlite3", () => {
   });
 });
 
+describe("argv safety", () => {
+  it("passes no SQL through -cmd (sqlite3 3.54 with -bail silently skips the statement after a SQL -cmd)", () => {
+    for (const op of sqlite3Profile.operations) {
+      if (op.execution.kind !== "cli") continue;
+      const argv = op.execution.argv;
+      argv.forEach((a, i) => {
+        if (a.kind === "literal" && a.value === "-cmd") {
+          const next = argv[i + 1];
+          expect(next?.kind === "literal" && next.value.startsWith("."), `${op.id}: -cmd must be a dot-command`).toBe(
+            true,
+          );
+        }
+      });
+    }
+  });
+});
+
 describe("validation against real sqlite3", () => {
   it("forges a package and promotes operations whose cases pass", async () => {
     const workspaceDir = await mkdtemp(join(tmpdir(), "capforge-sqlite3-val-"));
