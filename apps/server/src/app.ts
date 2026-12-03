@@ -2,10 +2,12 @@
  * CAPFORGE Control Plane API. Single process, localhost-only by default (see ADR-0003, THREAT_MODEL.md).
  * No authentication yet: the API must not be exposed beyond the loopback interface (Planned: tokens/OIDC).
  */
-import { mkdir, readFile } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
+import { existsSync } from "node:fs";
+import { mkdir, readFile, rm } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { jqProfile } from "@capforge/adapter-jq";
-import { seedSqliteWorkspace, sqlite3Profile } from "@capforge/adapter-sqlite3";
+import { DEMO_DB, seedSqliteWorkspace, sqlite3Profile } from "@capforge/adapter-sqlite3";
 import {
   type AdapterProfile,
   type CapabilityMap,
@@ -64,7 +66,7 @@ export async function buildApp(config: ServerConfig): Promise<FastifyInstance> {
   const auditPath = join(config.home, "audit", "rest.jsonl");
   const audit = new JsonlAuditLog(auditPath);
   const targets = new Map<string, TargetRecord>();
-  const harnesses = new Map<string, Harness>();
+  const harnesses = new Map<string, { version: string; harness: Harness }>();
 
   app.setErrorHandler((err: Error & { statusCode?: number; validation?: unknown }, _req, reply) => {
     if (err instanceof CapforgeError) {
@@ -137,21 +139,36 @@ export async function buildApp(config: ServerConfig): Promise<FastifyInstance> {
     const rec = targets.get(req.params.id);
     if (!rec) throw new CapforgeError("TARGET_NOT_FOUND", "unknown target");
     const name = `${rec.map.target.name}-capabilities`;
-    const existing = (await registry.list()).filter((e) => e.name === name);
-    const version = `0.1.${existing.length}`;
-    const outDir = join(config.home, "build-packages", `${name}-${version}-${Date.now()}`);
-    const pkg = await compilePackage({
-      map: rec.map,
-      report: rec.report,
-      cases: ADAPTERS[rec.adapter]?.cases ?? [],
-      outDir,
-      name,
-      version,
-      description: `CAPFORGE capability package for ${rec.map.target.name}`,
+    // Version allocation, compile and install happen under the registry build lock so parallel requests (or
+    // another server process on the same state directory) cannot allocate the same version or build directory.
+    const { entry, workspace } = await registry.withBuildLock(async () => {
+      const version = await registry.nextVersion(name);
+      const outDir = join(config.home, "build-packages", `${name}-${version}-${randomUUID()}`);
+      try {
+        const pkg = await compilePackage({
+          map: rec.map,
+          report: rec.report,
+          cases: ADAPTERS[rec.adapter]?.cases ?? [],
+          outDir,
+          name,
+          version,
+          description: `CAPFORGE capability package for ${rec.map.target.name}`,
+        });
+        const installed = await registry.install(pkg.dir);
+        // The package's workspace is the directory its harness serves. Seed it once (never overwrite existing
+        // data) so operations that need a database work out of the box.
+        const workspaceDir = join(config.home, "workspaces", name);
+        await mkdir(workspaceDir, { recursive: true });
+        if (rec.adapter === "sqlite3" && !existsSync(join(workspaceDir, DEMO_DB))) {
+          await seedSqliteWorkspace(workspaceDir, DEMO_DB, rec.map.target.executablePath);
+        }
+        return { entry: installed, workspace: workspaceDir };
+      } finally {
+        await rm(outDir, { recursive: true, force: true });
+      }
     });
-    const entry = await registry.install(pkg.dir);
     rec.packageName = name;
-    return reply.status(201).send(entry);
+    return reply.status(201).send({ ...entry, workspace });
   });
 
   app.get("/api/packages", async () => registry.list());
@@ -221,10 +238,17 @@ export async function buildApp(config: ServerConfig): Promise<FastifyInstance> {
     return { total: records.length, chain: verifyAuditChain(records), records: records.slice(-limit).reverse() };
   });
 
+  /**
+   * Harness for the latest installed version of a package. The cache is keyed by the version it was built from,
+   * so installing a newer version (from this server, another process, or the registry CLI) is picked up on the
+   * next call instead of serving a stale package.
+   */
   async function harnessFor(name: string): Promise<Harness> {
+    const entry = await registry.latest(name);
+    if (!entry) throw new CapforgeError("REGISTRY_NOT_FOUND", `${name} is not installed`);
     const cached = harnesses.get(name);
-    if (cached) return cached;
-    const pkg: LoadedPackage = await registry.get(name);
+    if (cached && cached.version === entry.version) return cached.harness;
+    const pkg: LoadedPackage = await registry.get(name, entry.version);
     const workspaceDir = join(config.home, "workspaces", name);
     await mkdir(workspaceDir, { recursive: true });
     const harness = new Harness({
@@ -234,7 +258,7 @@ export async function buildApp(config: ServerConfig): Promise<FastifyInstance> {
       artifactDir: join(config.home, "artifacts", name),
       workspaceDir,
     });
-    harnesses.set(name, harness);
+    harnesses.set(name, { version: entry.version, harness });
     return harness;
   }
 

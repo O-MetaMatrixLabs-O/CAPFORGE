@@ -25,9 +25,14 @@ CREATE TABLE doomed (
 INSERT INTO doomed (id, note) VALUES (1, 'throwaway');
 `.trim();
 
-export async function seedSqliteWorkspace(workspaceDir: string, fileName = DEMO_DB): Promise<string> {
+/** Create `<workspaceDir>/<fileName>` from the seed SQL. `executable` defaults to `sqlite3` on PATH; pass a pinned path to use that binary. */
+export async function seedSqliteWorkspace(
+  workspaceDir: string,
+  fileName = DEMO_DB,
+  executable = "sqlite3",
+): Promise<string> {
   await mkdir(workspaceDir, { recursive: true });
   const db = join(workspaceDir, fileName);
-  await execFileAsync("sqlite3", ["-batch", "-bail", db, SEED_SQL], { timeout: 5_000 });
+  await execFileAsync(executable, ["-batch", "-bail", db, SEED_SQL], { timeout: 5_000 });
   return fileName;
 }
