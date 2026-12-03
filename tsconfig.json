@@ -4,6 +4,7 @@
     "packages/*/src/**/*.ts",
     "adapters/*/src/**/*.ts",
     "apps/server/src/**/*.ts",
+    "apps/cli/src/**/*.ts",
     "tests/**/*.ts",
     "scripts/**/*.ts",
     "vitest.config.ts"

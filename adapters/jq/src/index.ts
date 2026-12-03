@@ -42,7 +42,7 @@ const commonFailures = [
 
 export const jqProfile: AdapterProfile = AdapterProfile.parse({
   id: "capforge.adapters.jq",
-  version: "0.1.0",
+  version: "0.1.1",
   target: {
     name: "jq",
     command: "jq",
@@ -92,7 +92,10 @@ export const jqProfile: AdapterProfile = AdapterProfile.parse({
         type: "object",
         properties: {
           filter: filterSchema,
-          input: { ...JSON_VALUE, description: "JSON input value (ignored when nullInput is true)." },
+          input: {
+            ...JSON_VALUE,
+            description: "JSON input value. Required unless nullInput is true (ignored when nullInput is true).",
+          },
           nullInput: { type: "boolean", description: "Use null as the single input (-n)." },
           sortKeys: { type: "boolean", description: "Sort object keys in output (-S)." },
           args: argsSchema,
@@ -116,7 +119,7 @@ export const jqProfile: AdapterProfile = AdapterProfile.parse({
           { kind: "literal", value: "--" },
           { kind: "input", name: "filter" },
         ],
-        stdin: { mode: "json", from: "input" },
+        stdin: { mode: "json", from: "input", requiredUnless: "nullInput" },
         result: { mode: "json-lines" },
         limits,
         guards: { jqFilter: { input: "filter" } },
@@ -128,6 +131,10 @@ export const jqProfile: AdapterProfile = AdapterProfile.parse({
           description: "The filter uses a blocked module or file construct (import, include, ...).",
         },
         { code: "OUTPUT_PARSE_ERROR", description: "stdout was not valid JSON lines." },
+        {
+          code: "INPUT_REQUIRED",
+          description: "Neither `input` nor `nullInput: true` was given; jq would silently read an empty stdin.",
+        },
       ],
     },
     {
@@ -294,6 +301,12 @@ export const jqProfile: AdapterProfile = AdapterProfile.parse({
       expect: { outcome: "error", code: "PROCESS_FAILED" },
     },
     {
+      name: "missing input is an error, not an empty result",
+      operationId: "jq.eval",
+      input: { filter: "1 + 1" },
+      expect: { outcome: "error", code: "INPUT_REQUIRED" },
+    },
+    {
       name: "schema rejects unknown fields",
       operationId: "jq.eval",
       input: { filter: ".", bogus: true },
@@ -302,9 +315,15 @@ export const jqProfile: AdapterProfile = AdapterProfile.parse({
     {
       name: "environment is minimal",
       operationId: "jq.eval",
-      // PWD is set to the private /tmp by bubblewrap; it carries no host information.
-      input: { filter: '$ENV | keys - ["PWD"]', nullInput: true },
-      expect: { outcome: "ok", output: { results: [["HOME", "LANG", "LC_ALL", "PATH", "TMPDIR"]] } },
+      // Only the fixed variables the providers set may exist (POSIX: HOME LANG LC_ALL PATH TMPDIR, plus PWD which
+      // bubblewrap always sets to the private /tmp; Windows: SystemRoot TEMP TMP USERPROFILE HOME PATH). Anything
+      // else, such as an inherited secret, would show up here. Windows' hidden "=C:" entries are ignored.
+      input: {
+        filter:
+          '$ENV | keys | map(select((startswith("=") | not) and ((ascii_upcase | IN("HOME","LANG","LC_ALL","PATH","TMPDIR","PWD","SYSTEMROOT","TEMP","TMP","USERPROFILE")) | not)))',
+        nullInput: true,
+      },
+      expect: { outcome: "ok", output: { results: [[]] } },
     },
     {
       name: "valid JSON",

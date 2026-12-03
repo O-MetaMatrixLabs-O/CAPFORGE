@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * capforge-mcp — serve a CAPFORGE capability package over MCP stdio.
+ * capforge-mcp — serve a CAPFORGE capability package over MCP stdio. (`capforge serve` is the friendlier front end.)
  *
  *   node packages/bridge-mcp/src/bin/capforge-mcp.ts --package <dir> [--grant a,b|*] [--allow read,write]
  *        [--approve op] [--audit file.jsonl] [--artifacts dir] [--workspace dir] [--principal name] [--no-sandbox]
@@ -14,88 +14,22 @@
  *
  * Defaults are least-privilege: only operations that need no approval are granted, only the `read`
  * permission class is allowed, nothing is pre-approved. stdout is the protocol channel; logs go to stderr.
+ * Errors print one line `capforge-mcp: CODE: message` and exit 2 (usage) or 1; use --debug for a stack trace.
  */
-import { resolve } from "node:path";
-import { parseArgs } from "node:util";
-import { PermissionClass } from "@capforge/capability-spec";
-import {
-  executionProviderFor,
-  Harness,
-  JsonlAuditLog,
-  loadPackage,
-  needsApproval,
-  Policy,
-  type SandboxMode,
-  sandboxModeFromEnv,
-  sandboxStatus,
-  stateHome,
-} from "@capforge/engine";
-import { serveStdio } from "@modelcontextprotocol/server/stdio";
-import { createCapabilityMcpServer, withheldOperations } from "../index.ts";
+import { CapforgeError } from "@capforge/engine";
+import { parseServeArgs, runMcpServe, SERVE_HELP } from "../serve.ts";
 
-const { values } = parseArgs({
-  options: {
-    package: { type: "string" },
-    grant: { type: "string" },
-    allow: { type: "string", default: "read" },
-    approve: { type: "string", default: "" },
-    audit: { type: "string" },
-    artifacts: { type: "string" },
-    workspace: { type: "string" },
-    principal: { type: "string", default: "mcp:stdio" },
-    "no-sandbox": { type: "boolean", default: false },
-  },
-  strict: true,
-});
-
-const home = stateHome("mcp");
-const auditPath = resolve(values.audit ?? `${home}/audit/mcp.jsonl`);
-const artifactDir = resolve(values.artifacts ?? `${home}/artifacts`);
-
-if (!values.package) {
-  console.error("capforge-mcp: --package <dir> is required");
-  process.exit(2);
+const argv = process.argv.slice(2).filter((a) => a !== "--debug");
+const debug = process.argv.includes("--debug") || process.env.CAPFORGE_DEBUG === "1";
+try {
+  if (parseServeArgs(argv, "capforge-mcp").values.help) {
+    console.error(`Usage: capforge-mcp --package <dir> [options]\n\n${SERVE_HELP}`);
+    process.exit(0);
+  }
+  await runMcpServe(argv, "capforge-mcp");
+} catch (e) {
+  const code = e instanceof CapforgeError ? e.code : "INTERNAL";
+  console.error(`capforge-mcp: ${code}: ${e instanceof Error ? e.message : String(e)}`);
+  if (debug && e instanceof Error) console.error(e.stack);
+  process.exit(code === "USAGE" ? 2 : 1);
 }
-
-const list = (s: string | undefined) =>
-  (s ?? "")
-    .split(",")
-    .map((x) => x.trim())
-    .filter(Boolean);
-
-const pkg = await loadPackage(resolve(values.package));
-const grants =
-  values.grant === "*"
-    ? "*"
-    : values.grant
-      ? list(values.grant)
-      : pkg.map.operations.filter((o) => !needsApproval(o)).map((o) => o.id);
-const policy = new Policy({
-  grants,
-  allowedPermissions: list(values.allow).map((p) => PermissionClass.parse(p)),
-  preApproved: list(values.approve),
-});
-// The OS sandbox is required by default; `--no-sandbox` (or CAPFORGE_SANDBOX=off) is a loud, audited dev opt-out.
-const sandboxMode: SandboxMode = values["no-sandbox"] ? "off" : sandboxModeFromEnv();
-const harness = new Harness({
-  executionProvider: executionProviderFor(sandboxMode),
-  map: pkg.map,
-  policy,
-  audit: new JsonlAuditLog(auditPath),
-  artifactDir,
-  ...(values.workspace ? { workspaceDir: resolve(values.workspace) } : {}),
-});
-
-serveStdio(() => createCapabilityMcpServer({ harness, principal: values.principal, packageInfo: pkg.manifest }));
-console.error(
-  `capforge-mcp: serving ${pkg.manifest.metadata.name}@${pkg.manifest.metadata.version} ` +
-    `(${
-      harness
-        .usableOperations()
-        .map((o) => o.id)
-        .join(", ") || "no operations offered"
-    }) on stdio; audit log: ${auditPath}`,
-);
-const sb = sandboxStatus(sandboxMode);
-console.error(`capforge-mcp: sandbox ${sb.mode}: ${sb.detail}`);
-for (const w of withheldOperations(harness)) console.error(`capforge-mcp: not offering ${w.id}: ${w.reason}`);

@@ -116,3 +116,5 @@ function visibleMap(harness: Harness) {
   const visible = new Set(harness.usableOperations().map((o) => o.id));
   return { ...harness.map, operations: harness.map.operations.filter((o) => visible.has(o.id)) };
 }
+
+export { parseServeArgs, runMcpServe, SERVE_HELP, SERVE_OPTIONS } from "./serve.ts";

@@ -64,8 +64,69 @@ jobs:
       - name: Coverage summary (informational, no threshold)
         if: matrix.node == 24 && always()
         run: node scripts/coverage-summary.ts >> "$GITHUB_STEP_SUMMARY" || true
-      - name: Vertical-slice demo (real jq, real MCP stdio client)
+      - name: CLI smoke (capforge --help, doctor)
+        run: |
+          node apps/cli/src/bin/capforge.ts --help
+          node apps/cli/src/bin/capforge.ts doctor
+      - name: Two-target demo (real jq and sqlite3, real MCP stdio client, sandbox required)
         run: pnpm demo
+
+  windows:
+    # There is no Windows OS sandbox yet (docs/adr/0014-windows-sandbox-research.md). This job therefore runs with the
+    # sandbox explicitly OFF (CAPFORGE_SANDBOX=off): it proves lint, typecheck, the platform-independent tests, the CLI and
+    # the demo work on Windows, and says nothing about isolation on Windows. The sandbox escape corpus is Linux-only.
+    name: Windows (no sandbox: lint, typecheck, tests, CLI smoke, demo)
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      CAPFORGE_SANDBOX: "off"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - name: Target CLIs (jq, sqlite3): use what the runner has, install the rest with Chocolatey
+        shell: pwsh
+        run: |
+          $missing = @()
+          foreach ($t in @(@{cmd='jq'; pkg='jq'}, @{cmd='sqlite3'; pkg='sqlite'})) {
+            $found = Get-Command $t.cmd -ErrorAction SilentlyContinue
+            if ($found) { Write-Host "$($t.cmd) already present: $($found.Source)" } else { $missing += $t.pkg }
+          }
+          if ($missing.Count -gt 0) {
+            Write-Host "installing via choco: $($missing -join ', ')"
+            choco install @missing -y --no-progress
+            if ($LASTEXITCODE -ne 0) { throw "choco install failed ($LASTEXITCODE)" }
+          }
+          # Make the Chocolatey shims visible to the following steps.
+          "C:\ProgramData\chocolatey\bin" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+          foreach ($t in 'jq','sqlite3') {
+            $c = Get-Command $t -ErrorAction SilentlyContinue
+            if (-not $c) { Write-Host "::warning::$t is still not on PATH"; continue }
+            Write-Host "$t -> $($c.Source)"
+          }
+          jq --version
+          sqlite3 -version
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+      - name: CLI smoke (capforge --help, doctor)
+        run: |
+          node apps/cli/src/bin/capforge.ts --help
+          node apps/cli/src/bin/capforge.ts doctor
+      - name: Two-target demo with --no-sandbox (real jq and sqlite3, real MCP stdio client)
+        run: node apps/cli/src/bin/capforge.ts demo --no-sandbox
+      - name: mcp-config prints parseable JSON with Windows paths
+        shell: pwsh
+        run: |
+          node apps/cli/src/bin/capforge.ts forge jq --no-sandbox
+          $json = node apps/cli/src/bin/capforge.ts mcp-config jq-capabilities --no-sandbox 2>$null
+          $cfg = $json | ConvertFrom-Json
+          $cfg.mcpServers.'capforge-jq'.command
+          if (-not (Test-Path $cfg.mcpServers.'capforge-jq'.command)) { throw "node path in config does not exist" }
 
   forge:
     name: Build Forge dashboard

@@ -8,8 +8,9 @@
  * access control and dependency resolution are Planned.
  */
 import { randomUUID } from "node:crypto";
+import { existsSync } from "node:fs";
 import { cp, mkdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { isAbsolute, join, relative, sep } from "node:path";
 import type { PackageManifest } from "@capforge/capability-spec";
 import { CapforgeError, type LoadedPackage, loadPackage, nowIso, withFileLock } from "@capforge/engine";
 
@@ -52,17 +53,34 @@ export class FileRegistry {
 
   private async readIndex(): Promise<RegistryIndex> {
     try {
-      return JSON.parse(await readFile(join(this.root, "index.json"), "utf8")) as RegistryIndex;
+      const index = JSON.parse(await readFile(join(this.root, "index.json"), "utf8")) as RegistryIndex;
+      return { ...index, entries: index.entries.map((e) => ({ ...e, path: this.absolutePath(e) })) };
     } catch (e) {
       if ((e as NodeJS.ErrnoException).code === "ENOENT") return { version: 1, entries: [] };
       throw e;
     }
   }
 
+  /**
+   * Entry paths are stored relative to the registry root (forward slashes) so a registry directory can be copied,
+   * moved or shared between Windows and POSIX hosts. Index files written by older versions hold absolute paths;
+   * those are kept when they still exist and otherwise re-derived from the root.
+   */
+  private absolutePath(e: RegistryEntry): string {
+    if (isAbsolute(e.path)) {
+      return existsSync(e.path) ? e.path : join(this.root, "packages", e.name, e.version);
+    }
+    return join(this.root, ...e.path.split("/"));
+  }
+
   private async writeIndex(index: RegistryIndex): Promise<void> {
     await mkdir(this.root, { recursive: true });
     const tmp = join(this.root, `index.json.${process.pid}.${randomUUID()}.tmp`);
-    await writeFile(tmp, `${JSON.stringify(index, null, 2)}\n`);
+    const portable: RegistryIndex = {
+      ...index,
+      entries: index.entries.map((e) => ({ ...e, path: relative(this.root, e.path).split(sep).join("/") })),
+    };
+    await writeFile(tmp, `${JSON.stringify(portable, null, 2)}\n`);
     await rename(tmp, join(this.root, "index.json")); // atomic: readers never see a half-written index
   }
 

@@ -10,7 +10,7 @@ import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { isAbsolute, join } from "node:path";
 
 export interface SandboxLimits {
   timeoutMs: number;
@@ -66,6 +66,25 @@ export interface SandboxResult {
 
 const PRLIMIT_CANDIDATES = ["/usr/bin/prlimit", "/bin/prlimit"];
 const SAFE_PATH = "/usr/local/bin:/usr/bin:/bin";
+
+/**
+ * Minimal environment for the unsandboxed `process` provider. Windows programs need SystemRoot to load system DLLs
+ * and Winsock; TEMP/TMP point at the scratch directory. Nothing else is inherited.
+ */
+export function processEnv(workdir: string, platform: NodeJS.Platform = process.platform): NodeJS.ProcessEnv {
+  if (platform === "win32") {
+    const systemRoot = process.env.SystemRoot ?? process.env.SYSTEMROOT ?? "C:\\Windows";
+    return {
+      SystemRoot: systemRoot,
+      PATH: `${systemRoot}\\System32;${systemRoot}`,
+      TEMP: workdir,
+      TMP: workdir,
+      HOME: workdir,
+      USERPROFILE: workdir,
+    };
+  }
+  return { PATH: SAFE_PATH, HOME: workdir, LANG: "C.UTF-8", LC_ALL: "C.UTF-8", TMPDIR: workdir };
+}
 
 export function findPrlimit(): string | undefined {
   if (process.platform !== "linux") return undefined;
@@ -177,7 +196,7 @@ export function spawnCaptured(
 
 /** The `process` provider: a plain child process. No filesystem or network isolation. */
 export async function runSandboxed(req: SandboxRequest): Promise<SandboxResult> {
-  if (!req.executable.startsWith("/")) {
+  if (!isAbsolute(req.executable)) {
     throw new Error("sandbox: executable must be an absolute path");
   }
   const workdir = await mkdtemp(join(tmpdir(), "capforge-run-"));
@@ -189,7 +208,7 @@ export async function runSandboxed(req: SandboxRequest): Promise<SandboxResult> 
   try {
     const r = await spawnCaptured(file, args, {
       cwd: workdir,
-      env: { PATH: SAFE_PATH, HOME: workdir, LANG: "C.UTF-8", LC_ALL: "C.UTF-8", TMPDIR: workdir },
+      env: processEnv(workdir),
       stdin: req.stdin,
       timeoutMs: req.limits.timeoutMs,
       maxOutputBytes: req.limits.maxOutputBytes,
