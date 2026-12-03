@@ -38,7 +38,7 @@ Last updated: 2026-12-03. The same data is served live at `GET /api/status` and 
 | Harness | Automatic profile generation from help/man/docs (no human-written profile) | **In research** | `docs/research/phase1/` |
 | Harness | Stateful sessions / undo (CLI-Anything style) | **Planned** | — |
 | Harness | sqlite3 adapter (read / write / schema / destructive) against the real CLI | **Verified** | `adapters/sqlite3` |
-| Harness | Fail-closed SQL statement classification (lexer + EXPLAIN opcodes) | **Verified** | `packages/engine/src/sql-classify.ts` |
+| Harness | Fail-closed SQL statement classification (lexer + EXPLAIN plan analysis with ephemeral-cursor tracking; every refusal says why; SQL_ERROR vs SQL_REJECTED) | **Verified** | `packages/engine/src/sql-classify.ts, tests/helpers/sql-corpus.ts` |
 | Compiler | Capability Specification v0.1 (Zod + JSON Schema export) | **Tested** | `packages/capability-spec` |
 | Compiler | Capability Package compile + sha256 integrity verification | **Verified** | `packages/engine/src/compiler.ts` |
 | Compiler | Validation against the real target; inferred -> verified promotion | **Verified** | `packages/engine/src/validate.ts` |
@@ -47,22 +47,27 @@ Last updated: 2026-12-03. The same data is served live at `GET /api/status` and 
 | MCP | Native MCP server (stdio) exposing package operations via shared harness | **Verified** | `packages/bridge-mcp` |
 | MCP | Tool discovery, structured output, annotations, capability filtering | **Verified** | `tests/integration/mcp-stdio.test.ts` |
 | MCP | Resource discovery (capability map, manifest) | **Tested** | `packages/bridge-mcp/src/index.ts` |
+| MCP | Tools that can never succeed (approval-gated but not pre-approved, workspace needed but absent) are not offered; reasons are in the server instructions | **Tested** | `tests/integration/mcp-availability.test.ts` |
 | MCP | Prompts | **Planned** | — |
 | MCP | Streamable HTTP transport + OAuth authorization | **Planned** | — |
 | MCP | MCP client / broker for external servers | **Planned** | — |
 | MCP | In-band approval via elicitation | **Planned** | — |
-| Registry | Local file registry: install/list/search/get/remove(confirm) | **Tested** | `packages/registry` |
+| Registry | Local file registry: install/list/search/get/remove(confirm); locked, atomic index and installs; latest = highest semver | **Tested** | `packages/registry` |
 | Registry | Remote/private registries, access control, dependency resolution | **Planned** | — |
 | Security | Deny-by-default policy, permission classes, approval gates | **Tested** | `packages/engine/src/policy.ts` |
 | Security | Process sandbox: no shell, minimal env, scratch cwd, timeout, output cap, prlimit | **Tested** | `packages/engine/src/sandbox.ts` |
 | Security | Executable hash pinning (refuse on mismatch) | **Tested** | `packages/engine/src/harness.ts` |
-| Security | Hash-chained JSONL audit log with redacted argv | **Tested** | `packages/engine/src/audit.ts` |
+| Security | Hash-chained JSONL audit log with redacted argv; safe for several processes sharing one file (file lock + tail re-read; fails closed on a corrupt tail) | **Tested** | `packages/engine/src/audit.ts, packages/engine/src/file-lock.ts` |
 | Security | Container / namespace isolation, network egress control | **Planned** | `docs/adr/0007-sandbox-strategy.md, docs/research/phase1/phase1-roadmap.md` |
 | Security | SBOM generation and dependency audit in CI (SBOM uploaded as a CI artifact; no local command) | **Implemented** | `.github/workflows/ci.yml` |
+| Security | Test coverage measured in CI with v8 (informational; no threshold yet) | **Implemented** | `vitest.config.ts, scripts/coverage-summary.ts` |
 | Security | Workspace path confinement for database file inputs | **Tested** | `packages/engine/src/workspace-path.ts` |
 | Security | jq filter guard: module/file builtins (import, include, modulemeta, get_search_list, input_filename) rejected; stopgap, not filesystem isolation | **Tested** | `packages/engine/src/jq-filter.ts` |
 | Control plane | Fastify API (localhost): targets, packages, invoke, audit, status | **Tested** | `apps/server` |
 | Control plane | REST refuses approval-gated operations (no caller-set approval; no approval flow yet) | **Tested** | `apps/server/src/app.ts` |
+| Control plane | Parallel package builds are serialized under a registry lock (unique versions); harness cache follows the latest installed version | **Tested** | `apps/server/src/reliability.test.ts` |
+| Control plane | sqlite3 works over REST out of the box (per-package seeded workspace, demo.db) | **Tested** | `apps/server/src/reliability.test.ts` |
+| Control plane | Bad JSON, wrong content type, oversized body and unknown routes return 400/415/413/404 with stable error codes | **Tested** | `apps/server/src/errors.test.ts` |
 | Control plane | API authentication / multi-user | **Planned** | — |
 | Control plane | Database (SQLite/PostgreSQL via Drizzle) | **Deferred** | `docs/adr/0004-persistence.md` |
 | Dashboard | Forge Overview (real data from API) | **Implemented** | `apps/forge` |

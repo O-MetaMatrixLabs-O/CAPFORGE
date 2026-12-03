@@ -35,7 +35,9 @@
 | 2026-12-03 | `jq.eval` (class `read`) could read host `.json`/`.jq` files via jq's module system (`import ... {search:"/dir"}`) | High | Mitigated: harness `jqFilter` guard rejects module/file builtins; real isolation still Open (M3) |
 | 2026-12-03 | REST honoured a caller-set `approved` flag (self-approval when write/destructive classes enabled) | High (opt-in config) | Fixed: flag removed; gated operations refused over REST |
 | 2026-12-03 | Dashboard (`next start`) listened on all interfaces while the API is loopback-only | Medium | Fixed: scripts bind 127.0.0.1 |
-| 2026-12-03 | Two servers sharing one audit file fork the hash chain; default audit path depended on the cwd | High | Partly fixed: default path is now absolute and stable; cross-process chain safety **Open** (next PR) |
+| 2026-12-03 | Two servers sharing one audit file fork the hash chain; default audit path depended on the cwd | High | Fixed: default path is absolute and stable (PR #5); appends are file-locked with a tail re-read, proven with a multi-process test (PR "Reliable core") |
+| 2026-12-03 | SQL read classifier treated `PRAGMA query_only(0)`-style setter calls as reads; `edit()` and `fts3_tokenizer()` were not on the blocked-function list | Low (databases are opened `-readonly` and only one statement runs) | Fixed: setter forms rejected, functions blocked, cases added to the permanent corpus |
+| 2026-12-03 | SQL read classifier rejected legitimate reads (DISTINCT … ORDER BY, window functions, recursive CTEs) because it treated every write opcode as a violation | Usability (fail-closed side) | Fixed: writes to the plan's own ephemeral cursors are allowed, anything else still rejected; analysis unit-tested on synthetic plans |
 | 2026-12-03 | Packages are trusted code: re-checksummed edits to a package's map load and bypass permissions/approval | Medium | Open — documented; signing in M3 |
 | 2026-12-02 | `cross-spawn@7.0.6` (via MCP client 2.4.0) GHSA-ghv9-86vm-4v8m critical, Windows batch injection | High (Windows only) | Fixed: `pnpm.overrides` pins `cross-spawn@7.1.2` |
 

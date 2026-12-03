@@ -31,9 +31,21 @@ Classify every caller-supplied statement in the harness *before* spawn, fail clo
    path confinement is implemented. `PRAGMA` assignment and unknown pragmas are rejected.
 3. **SQLite's own parser/planner** via `EXPLAIN` opcodes, using `node:sqlite` when available and the
    pinned `sqlite3` CLI (`-readonly -safe -nofollow -json`, `.explain off`) otherwise. A statement
-   classified as `read` is rejected if the plan contains a mutating opcode (`OpenWrite`, `Insert`,
-   `Delete`, `Clear`, `Destroy`, `Vacuum`, …). A `write` is rejected if the plan contains
-   schema/destructive opcodes (`Destroy`, `DropTable`, `CreateBtree`, `Vacuum`, …).
+   classified as `read` is rejected if the plan can modify anything but the statement's own temporary
+   structures: schema, root-page, file-level, virtual-table-update and trigger-program opcodes
+   (`OpenWrite`, `Clear`, `Destroy`, `CreateBtree`, `Vacuum`, `Program`, …) are always violations, a
+   `Transaction` with a write flag is a violation, and the cursor-writing opcodes (`Insert`, `IdxInsert`,
+   `Delete`, `IdxDelete`, `NewRowid`) are violations unless their cursor was opened by the plan itself as an
+   ephemeral b-tree (`OpenEphemeral`, `OpenAutoindex`, or `OpenDup` of one). A cursor number that is also opened
+   by a persistent `Open*` opcode is not trusted. This is what lets `SELECT DISTINCT … ORDER BY`, window
+   functions, recursive CTEs and `IN (subquery)` through (SQLite implements them with ephemeral b-trees)
+   without weakening the guarantee; it is unit-tested on synthetic plans and by the permanent corpus
+   (`tests/helpers/sql-corpus.ts`) against the real binary, with a byte-identical-database assertion. A `write`
+   is rejected if the plan contains schema/destructive opcodes (`Destroy`, `DropTable`, `CreateBtree`, `Vacuum`, …).
+
+Failures carry a code: `SQL_REJECTED` (CAPFORGE policy; the message says why and what to do instead) or
+`SQL_ERROR` (SQLite could not prepare the statement: syntax error, unknown table or column). `PRAGMA` setter
+forms (`PRAGMA x = v` and `PRAGMA x(v)` for pragmas that do not take an argument when reading) are rejected.
 
 The classified class must be in the operation's `execution.guards.sql.allowedClasses`. Read
 operations additionally open the database with `-readonly` and `PRAGMA query_only=ON`.
@@ -61,7 +73,7 @@ an allow-listed workspace, no symlinks, plus `-nofollow` at the CLI.
 ## Consequences
 
 - Classification is fail-closed: unknown keywords, EXPLAIN failures (including missing tables), and
-  opcode/keyword disagreement all reject the statement. Callers must point query/write operations at
+  opcode/keyword disagreement all reject the statement (missing tables are reported as `SQL_ERROR`). Callers must point query/write operations at
   a database that already contains the referenced schema.
 - `DELETE FROM t WHERE 1=1` is classified as `write` (a `WHERE` clause is present). That limitation
   is documented; semantic "touches every row" detection is out of scope.

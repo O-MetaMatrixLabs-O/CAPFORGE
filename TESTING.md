@@ -1,6 +1,6 @@
 # Testing
 
-`pnpm test` runs Vitest across the workspace. **No test mocks the target application**: harness, validation, registry,
+`pnpm test` runs Vitest across the workspace (`pnpm test:coverage` adds a v8 coverage report in `coverage/`, git-ignored). **No test mocks the target application**: harness, validation, registry,
 API and MCP tests forge a real jq package once per file (`tests/helpers/jq.ts`) and execute `/usr/bin/jq`.
 
 | Layer | Files | What it proves |
@@ -17,6 +17,11 @@ API and MCP tests forge a real jq package once per file (`tests/helpers/jq.ts`) 
 | Security regression | `packages/engine/src/jq-filter.test.ts` | jq module/file builtins are blocked (including a real host-file read repro), strings that merely mention the words are not, and the guard is present on both filter operations |
 | Unit + integration | `packages/engine/src/state-home.test.ts`, `tests/integration/mcp-stdio.test.ts` | Default state directory is absolute and independent of the working directory |
 | Config | `tests/forge-bind.test.ts` | Dashboard scripts bind `127.0.0.1` |
+| Concurrency | `packages/engine/src/audit-concurrency.test.ts` (+ `tests/helpers/audit-writer.ts`) | Five real processes append to one audit log concurrently and the chain stays valid with no lost or duplicated records; stale-lock recovery; corrupt-tail fail-closed; very large records |
+| Concurrency + API | `apps/server/src/reliability.test.ts`, `packages/registry/src/registry.test.ts` | Parallel `/package` all succeed with distinct versions; new package version used without restart; highest semver is latest; atomic locked installs; sqlite3 works over REST |
+| API | `apps/server/src/errors.test.ts` | 400/415/413/404 with stable codes for bad JSON, content type, oversize, unknown route |
+| Integration | `tests/integration/mcp-availability.test.ts` | In-process MCP client: no approval-gated or workspace-less tool is listed unless it can succeed |
+| Security regression | `packages/engine/src/sql-corpus.test.ts`, `tests/integration/sql-corpus-e2e.test.ts`, `tests/helpers/sql-corpus.ts` | 97-statement mutation/evasion/false-positive corpus through the classifier and through real sqlite3 (database file byte-identical afterwards); rejection messages; plan analysis on synthetic plans |
 | Docs | `tests/docs-sync.test.ts` | Generated status matrix and JSON Schemas are current |
 
 Also in CI: `pnpm demo` (end-to-end script), `pnpm forge:build`, `pnpm audit --audit-level high`, SBOM generation.
@@ -26,7 +31,9 @@ argv/schema boundaries, mutation testing, performance baselines, Windows/macOS r
 
 ## Last local run (2026-12-03, Node 24.22.1, jq 1.7, sqlite3 3.46.1)
 
-`pnpm install --frozen-lockfile`, `pnpm lint`, `pnpm typecheck` and `pnpm test` (17 files, 88 tests) all passed; CI results are on the pull request. Coverage was measured once in a scratch copy (about 81% of lines) but is not tracked in the repository or CI yet.
+`pnpm install --frozen-lockfile`, `pnpm lint`, `pnpm typecheck` and `pnpm test:coverage` all passed: 23 files, 326 tests. 211 of those are parametrized cases of the 97-statement SQL corpus (run twice: classifier and end to end), so the number overstates breadth; 115 are individual behaviour tests. `pnpm demo` also passed. CI results are on the pull request.
+
+**Coverage** (v8, `pnpm test:coverage`, measured not enforced; no threshold yet): statements 87.4% (1323/1513), branches 78.1% (847/1084), functions 91.5% (195/213), lines 91.4% (1213/1327). Included: `packages/*`, `adapters/*`, `apps/server`. Not measured: code that only runs in subprocesses (the `capforge-mcp` bin and tests that spawn it) and the Forge UI. CI prints the same summary to the job summary on Node 24 (`scripts/coverage-summary.ts`).
 
 ## sqlite3 adapter
 

@@ -4,6 +4,21 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ## [Unreleased]
 
+### Fixed (audit 2026-12-03, "Reliable core")
+- Audit log: appends take a cross-process file lock (`<log>.lock`) and re-read the last record under it, so any number of processes (several `capforge-mcp` servers, the REST server) can share one log and the hash chain stays valid. Previously each process cached the last hash and forked the chain. A corrupt last line now fails closed (`AUDIT_CORRUPT`) instead of silently starting a new chain. The lock coordinates cooperating local processes; it is not a security boundary.
+- REST `POST /api/targets/:id/package`: parallel requests no longer 500 (`EEXIST`). Version allocation, compile and install run under a registry build lock; build directories are unique and removed afterwards. Registry index writes are atomic (temp file + rename), installs stage then rename, and index updates are locked. "Latest" now means the highest semantic version (was: last installed).
+- REST: the cached harness is keyed by package version, so a newly installed version is used on the next call (was: stale harness until restart).
+- REST + sqlite3 works out of the box: packaging a sqlite3 target seeds `workspaces/<package>/demo.db` (once, never overwriting existing data) and the response includes `workspace`. Previously the seeded database lived in a different directory from the one the harness served.
+- MCP: tools that can never succeed as configured are no longer listed: approval-gated operations that are not pre-approved (`--grant '*'` without `--approve`) and operations that need a workspace when `--workspace` is missing. The server instructions and a stderr line say what was left out and why.
+- SQL read classifier: statements whose plans only write to SQLite's own temporary b-trees are accepted as reads (`SELECT DISTINCT … ORDER BY`, window functions, recursive CTEs, `IN (subquery)`); a write to any persistent table or index, a write transaction, or any schema/file-level/trigger opcode is still rejected. Every refusal now says why and what to do instead. New error code `SQL_ERROR` for statements SQLite itself cannot prepare (syntax error, unknown table), distinct from `SQL_REJECTED` (policy). `EXPLAIN …` through `sqlite3.query` now returns JSON rows instead of a parse failure.
+- SQL hardening found while building the corpus: `PRAGMA name(value)` setter forms (for example `PRAGMA query_only(0)`) were classified as reads (not exploitable: databases are opened `-readonly` and only one statement runs); they are now rejected. Schema-qualified read pragmas (`PRAGMA main.table_info(t)`) work. `edit()` and `fts3_tokenizer()` are blocked like the other file/extension functions.
+- REST error handling: malformed or empty JSON → 400 `INVALID_JSON`; wrong content type → 415 `UNSUPPORTED_MEDIA_TYPE` (`text/plain` is no longer silently parsed); body over 1 MB → 413 `BODY_TOO_LARGE`; unknown route → 404 `NOT_FOUND` in the standard error shape. These were 500 `INTERNAL` or an unstructured Fastify body. Client errors are logged at info, not error.
+
+### Added
+- `withFileLock` (engine): advisory cross-process lock with stale-owner recovery, used by the audit log and the registry.
+- Permanent SQL mutation/evasion corpus (`tests/helpers/sql-corpus.ts`, 97 statements) run through the classifier and end to end through the real sqlite3 harness with a byte-identical-database assertion.
+- Coverage: `@vitest/coverage-v8` (devDependency), `pnpm test:coverage`, a CI job summary (`scripts/coverage-summary.ts`). Measured only: there is no threshold.
+
 ### Fixed (audit 2026-12-03, "Truth and safety")
 - jq: `import`, `include`, `modulemeta`, `get_search_list` and `input_filename` are rejected in filters of `jq.eval` and `jq.eval_to_artifact` (new `execution.guards.jqFilter`; error `FILTER_DENIED`). Previously a `read` operation could read any readable `.json`/`.jq` file through jq's module system. This is a stopgap, not filesystem isolation. Packages forged before this change do not carry the guard and must be re-forged.
 - REST: the caller-set `approved` field is removed. A body containing `approved` is rejected (400 `APPROVAL_NOT_SUPPORTED`) and operations that need approval are refused (403 `APPROVAL_REQUIRED`) until a real approval flow exists. **Breaking** for any client that sent `approved`.
