@@ -7,6 +7,8 @@ import { isAbsolute, join, resolve, sep } from "node:path";
 import { CapforgeError } from "./util.ts";
 
 const SEGMENT = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
+/** Names Windows treats as devices (with or without an extension). Rejected on every platform so packages stay portable. */
+const WINDOWS_RESERVED = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$/i;
 
 export interface WorkspacePathOptions {
   mustExist?: boolean;
@@ -36,10 +38,14 @@ export function resolveWorkspaceFile(workspaceDir: string, userPath: string, opt
     throw new CapforgeError("PATH_DENIED", "database path must be a relative workspace path");
   }
   const segments = trimmed.split("/");
-  if (segments.some((s) => s === "" || s === "." || s === ".." || !SEGMENT.test(s))) {
+  if (
+    segments.some(
+      (s) => s === "" || s === "." || s === ".." || !SEGMENT.test(s) || s.endsWith(".") || WINDOWS_RESERVED.test(s),
+    )
+  ) {
     throw new CapforgeError(
       "PATH_DENIED",
-      "database path must use safe segments only (no '.', '..', or special characters)",
+      "database path must use safe segments only (no '.', '..', trailing dots, Windows device names or special characters)",
     );
   }
   const ws = resolve(workspaceDir);

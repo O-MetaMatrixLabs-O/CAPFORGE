@@ -69,7 +69,7 @@ All targets are **proposed** starting values for Matthew to confirm or revise af
 
 **Proposed targets:** ≥ 70% of *ground-truth-correct* generated operations obtain a passing harness and cases with no human edits; measured false-verified rate (validation passed, but the operation is wrong or unsafe on a held-out oracle) **< 2%**. Unvalidated operations must remain non-exposed under default policy (TO-3/TO-4 joint acceptance).
 
-**Current baseline:** hand-written cases pass 15/15 (jq) and 17/17 (sqlite3). That is *not* a generated-validation score. False-verified rate of an automated generator: **not yet measured**.
+**Current baseline:** hand-written cases pass 16/16 (jq) and 17/17 (sqlite3). That is *not* a generated-validation score. False-verified rate of an automated generator: **not yet measured**.
 
 ### TO-5 — Security enforcement and engineering time
 

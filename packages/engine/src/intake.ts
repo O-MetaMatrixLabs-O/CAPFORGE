@@ -1,7 +1,7 @@
 /** Target intake: resolve a local CLI target to a pinned, hashed executable identity. */
 import { constants } from "node:fs";
 import { access, realpath, stat } from "node:fs/promises";
-import { delimiter, isAbsolute, join } from "node:path";
+import { basename, delimiter, isAbsolute, join } from "node:path";
 import type { TargetIdentity } from "@capforge/capability-spec";
 import { CapforgeError, sha256, sha256File } from "./util.ts";
 
@@ -15,7 +15,13 @@ export interface LocalCliIntake {
 
 const COMMAND_NAME = /^[A-Za-z0-9][A-Za-z0-9._+-]{0,127}$/;
 
-export async function resolveExecutable(command: string, searchPath = process.env.PATH ?? ""): Promise<string> {
+const WINDOWS_EXECUTABLE_EXTENSIONS = [".exe", ".com"];
+
+export async function resolveExecutable(
+  command: string,
+  searchPath = process.env.PATH ?? process.env.Path ?? "",
+  platform: NodeJS.Platform = process.platform,
+): Promise<string> {
   let candidate: string | undefined;
   if (isAbsolute(command)) {
     candidate = command;
@@ -26,15 +32,26 @@ export async function resolveExecutable(command: string, searchPath = process.en
     );
   } else {
     if (!COMMAND_NAME.test(command)) throw new CapforgeError("INTAKE_BAD_NAME", `invalid command name: ${command}`);
-    for (const dir of searchPath.split(delimiter)) {
+    // On Windows an executable is found by appending an extension (jq -> jq.exe); only real
+    // executables (.exe, .com) are accepted: .cmd/.bat would need a shell, which CAPFORGE never uses.
+    const names =
+      platform === "win32"
+        ? /\.(exe|com)$/i.test(command)
+          ? [command]
+          : WINDOWS_EXECUTABLE_EXTENSIONS.map((e) => command + e)
+        : [command];
+    search: for (const dir of searchPath.split(delimiter)) {
       if (!dir || !isAbsolute(dir)) continue;
-      const p = join(dir, command);
-      try {
-        await access(p, constants.X_OK);
-        candidate = p;
-        break;
-      } catch {
-        /* keep searching */
+      for (const name of names) {
+        const p = join(dir, name);
+        try {
+          await access(p, constants.X_OK);
+          if (!(await stat(p)).isFile()) continue;
+          candidate = p;
+          break search;
+        } catch {
+          /* keep searching */
+        }
       }
     }
   }
@@ -51,7 +68,7 @@ export async function resolveExecutable(command: string, searchPath = process.en
 export async function intakeLocalCli(req: LocalCliIntake): Promise<TargetIdentity> {
   const executablePath = await resolveExecutable(req.command);
   const executableSha256 = await sha256File(executablePath);
-  const name = req.command.split("/").pop() ?? req.command;
+  const name = basename(req.command).replace(/\.(exe|com)$/i, "");
   return {
     id: `target_${name}_${sha256(executablePath + executableSha256).slice(0, 12)}`,
     kind: "local-cli",

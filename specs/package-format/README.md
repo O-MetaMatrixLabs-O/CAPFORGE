@@ -11,7 +11,7 @@ See [ADR-0008](../../docs/adr/0008-package-integrity-and-signing.md).
   tests/cases.json           ValidationCase[] (re-runnable against the target)
   validation/report.json     ValidationReport from the real target
   security/permissions.json  permissions, approval, side effects, limits per operation
-  mcp/server.json            how to serve with capforge-mcp
+  mcp/server.json            template for serving with `capforge serve` (use `capforge mcp-config` for real paths)
   documentation/README.md    generated reference
   checksums.json             { algorithm: sha256, files: { path: digest } } — every other file
 ```

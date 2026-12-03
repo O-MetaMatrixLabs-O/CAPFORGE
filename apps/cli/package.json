@@ -1,0 +1,23 @@
+{
+  "name": "@capforge/cli",
+  "version": "0.1.0",
+  "private": true,
+  "description": "capforge: the one-command CLI (doctor, forge, serve, mcp-config, list, inspect, demo).",
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/main.ts"
+  },
+  "bin": {
+    "capforge": "./src/bin/capforge.ts"
+  },
+  "dependencies": {
+    "@capforge/adapter-jq": "workspace:*",
+    "@capforge/adapter-sqlite3": "workspace:*",
+    "@capforge/bridge-mcp": "workspace:*",
+    "@capforge/capability-spec": "workspace:*",
+    "@capforge/engine": "workspace:*",
+    "@capforge/registry": "workspace:*",
+    "@modelcontextprotocol/client": "2.4.0"
+  }
+}

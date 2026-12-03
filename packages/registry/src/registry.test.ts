@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -59,5 +59,28 @@ describe("file registry", () => {
     expect(compareVersions("1.0.0", "1.0.0")).toBe(0);
     expect(compareVersions("0.1.2", "0.1.10")).toBe(-1);
     expect(compareVersions("1.0", "1.0.0")).toBe(0);
+  });
+});
+
+describe("portable registry", () => {
+  it("stores entry paths relative to the root so the directory can be moved, and still reads old absolute indexes", async () => {
+    const { dir } = await forgedJqPackage();
+    const root = await mkdtemp(join(tmpdir(), "capforge-reg-a-"));
+    const reg = new FileRegistry(root);
+    const entry = await reg.install(dir);
+    expect(entry.path).toBe(join(root, "packages", "jq-capabilities", "0.1.0"));
+    const onDisk = JSON.parse(await readFile(join(root, "index.json"), "utf8"));
+    expect(onDisk.entries[0].path).toBe("packages/jq-capabilities/0.1.0");
+
+    const moved = await mkdtemp(join(tmpdir(), "capforge-reg-b-"));
+    await cp(root, moved, { recursive: true });
+    const movedReg = new FileRegistry(moved);
+    expect((await movedReg.get("jq-capabilities")).manifest.metadata.version).toBe("0.1.0");
+    expect((await movedReg.list())[0]?.path).toBe(join(moved, "packages", "jq-capabilities", "0.1.0"));
+
+    // An index written before this change holds absolute paths of the old location.
+    onDisk.entries[0].path = join(tmpdir(), "gone", "packages", "jq-capabilities", "0.1.0");
+    await writeFile(join(moved, "index.json"), JSON.stringify(onDisk));
+    expect((await movedReg.get("jq-capabilities")).manifest.metadata.name).toBe("jq-capabilities");
   });
 });

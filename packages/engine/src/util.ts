@@ -61,7 +61,7 @@ export class CapforgeError extends Error {
  * which matters for MCP servers launched by desktop clients from arbitrary working directories.
  */
 export function stateHome(
-  component: "server" | "mcp",
+  component: "server" | "mcp" | "cli",
   env: Record<string, string | undefined> = process.env,
   home: string = homedir(),
 ): string {

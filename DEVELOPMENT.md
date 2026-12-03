@@ -12,8 +12,9 @@
     (`sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0`, which is what CI does on its throwaway runner,
     and which weakens a host hardening measure), or add an AppArmor profile granting `userns` to `/usr/bin/bwrap`
     (narrower; see Ubuntu's documentation on unprivileged user namespace restrictions).
-  - macOS / Windows / 32-bit ARM: there is no sandbox implementation. For development only you can run without it:
-    `CAPFORGE_SANDBOX=off pnpm test` (or `capforge-mcp --no-sandbox`). This prints a WARNING, `/api/health` reports
+  - Windows / macOS / 32-bit ARM: there is no sandbox implementation (Windows research: ADR-0014). For development only
+    you can run without it: `capforge <command> --no-sandbox`, `CAPFORGE_SANDBOX=off pnpm test` (PowerShell:
+    `$env:CAPFORGE_SANDBOX="off"; pnpm test`) or `capforge-mcp --no-sandbox`. This prints a WARNING, `/api/health` reports
     `sandbox.mode: "off"`, and every audit record says `sandbox.provider: "process", isolated: false`. With the sandbox
     off, the escape corpus in `tests/sandbox/` is skipped locally (it fails instead when `CI` or
     `CAPFORGE_REQUIRE_SANDBOX_TESTS=1` is set). Never use the opt-out with untrusted targets.
@@ -26,7 +27,8 @@
 git clone https://github.com/O-MetaMatrixLabs-O/CAPFORGE.git && cd CAPFORGE
 pnpm install
 pnpm lint && pnpm typecheck && pnpm test
-pnpm demo                       # full vertical slice against real jq
+pnpm capforge doctor            # what is installed and what is missing, with fixes
+pnpm demo                       # jq + sqlite3 end to end (add --no-sandbox on Windows/macOS)
 ```
 
 ## Run the platform locally

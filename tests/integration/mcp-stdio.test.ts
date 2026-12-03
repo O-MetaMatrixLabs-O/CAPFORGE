@@ -12,6 +12,7 @@ import { Client } from "@modelcontextprotocol/client";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 import { afterEach, describe, expect, it } from "vitest";
 import { forgedJqPackage } from "../helpers/jq.ts";
+import { mcpServerEnv } from "../helpers/mcp-env.ts";
 
 const BIN = resolve(import.meta.dirname, "../../packages/bridge-mcp/src/bin/capforge-mcp.ts");
 let client: Client | undefined;
@@ -34,6 +35,7 @@ async function connect(extraArgs: string[] = []) {
       "test-client",
       ...extraArgs,
     ],
+    env: mcpServerEnv(),
     stderr: "ignore",
   });
   client = new Client({ name: "capforge-test-client", version: "0.0.0" });
@@ -134,7 +136,7 @@ describe("default state location", () => {
       command: process.execPath,
       args: [BIN, "--package", dir],
       cwd: elsewhere,
-      env: { PATH: process.env.PATH ?? "", CAPFORGE_HOME: home },
+      env: mcpServerEnv({ CAPFORGE_HOME: home }),
       stderr: "ignore",
     });
     client = new Client({ name: "capforge-test-client", version: "0.0.0" });

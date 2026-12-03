@@ -17,14 +17,47 @@ The first-milestone vertical slice runs end to end on **jq** (MIT). A second ada
 3. **Capability map** — an adapter profile proposes operations; only those whose required options were *observed* are offered.
 4. **Harness** — a declarative argv-template runtime executes the real binary (no shell, typed I/O, timeouts, limits) inside a per-call bubblewrap sandbox.
 5. **Package** — a Capability Package (`manifest.yaml`, schemas, permissions, tests, validation report, checksums).
-6. **Validation** — 15 cases run against real jq; operations become `verified` only if all their cases pass.
+6. **Validation** — 16 cases run against real jq (17 for sqlite3); operations become `verified` only if all their cases pass.
 7. **Native MCP** — `capforge-mcp` serves the package's granted operations over stdio with the official MCP SDK v2.
 8. **External client** — a separate MCP client process discovers and invokes `jq.eval`; ungranted write tools are invisible.
 9. **Audit** — every call that reaches the harness appends a hash-chained JSONL record with digests and redacted argv. Calls that the MCP SDK rejects on input-schema validation before the harness runs are **not** audited yet (task MCP-4). Several processes may share one audit file (appends are file-locked).
 
+## Quickstart
+
+Needs Node >= 22.18 (24 recommended), pnpm 10, git, and the target tools `jq` and `sqlite3` on PATH.
+
+**Linux** (the supported platform; the OS sandbox is on by default). Also `sudo apt install bubblewrap`:
+
 ```bash
+git clone https://github.com/O-MetaMatrixLabs-O/CAPFORGE.git && cd CAPFORGE   # private repo: needs access
 pnpm install
-pnpm demo          # runs steps 1–9 and prints each artifact
+pnpm capforge doctor          # checks Node, pnpm, jq, sqlite3 and the sandbox; tells you exactly what to fix
+pnpm demo                     # jq + sqlite3: discover -> package -> validate -> serve over MCP -> call -> audit
+pnpm capforge forge jq        # install a package, then:
+pnpm capforge mcp-config jq-capabilities     # ready-to-paste Claude Desktop / Cursor config
+```
+
+**Windows** (PowerShell; **no sandbox yet**, so targets run only with an explicit `--no-sandbox`, which means no
+isolation, see [ADR-0014](docs/adr/0014-windows-sandbox-research.md)). Install the tools with
+`choco install jq sqlite -y` or `winget`:
+
+```powershell
+git clone https://github.com/O-MetaMatrixLabs-O/CAPFORGE.git; cd CAPFORGE
+pnpm install
+pnpm capforge doctor                         # warns that the sandbox is unavailable; does not fail
+pnpm capforge demo --no-sandbox
+pnpm capforge forge jq --no-sandbox
+pnpm capforge mcp-config jq-capabilities --no-sandbox
+```
+
+What was verified on a real Windows machine: GitHub's `windows-latest` runner runs lint, typecheck, the
+platform-independent tests, `capforge --help`, `doctor`, `demo --no-sandbox` and `mcp-config` in CI (see the
+Windows job). Not verified: any real user Windows machine, other Windows versions, Claude Desktop or Cursor
+launching the generated configuration, and (obviously) any Windows isolation. macOS is untested.
+
+Full CLI reference, sample output and exit codes: [docs/cli/README.md](docs/cli/README.md).
+
+```bash
 pnpm test          # unit, integration, and external-client MCP tests (jq and sqlite3)
 ```
 
@@ -41,7 +74,7 @@ call is refused (`SANDBOX_UNAVAILABLE` / `SANDBOX_FAILED`); nothing falls back s
 What it does **not** do: it is not a VM. The host kernel is still the boundary (the seccomp filter is a denylist), the
 process runs as your user id outside its namespace, there are no cgroup memory/IO limits, the `network` permission
 class gets the unfiltered host network, and macOS, Windows and 32-bit ARM have no sandbox at all (calls are refused
-unless you set `CAPFORGE_SANDBOX=off`, a loud and audited development opt-out). Linux aarch64 is implemented but has not
+unless you pass `--no-sandbox` / set `CAPFORGE_SANDBOX=off`, a loud and audited development opt-out). Linux aarch64 is implemented but has not
 been run on ARM hardware. Install with `sudo apt install bubblewrap`; see [DEVELOPMENT.md](DEVELOPMENT.md).
 
 Everything else in the mandate is tracked honestly in the [implementation status matrix](docs/IMPLEMENTATION_STATUS.md)
@@ -51,20 +84,15 @@ Everything else in the mandate is tracked honestly in the [implementation status
 
 *Screenshot captured 2026-11-26 from an earlier build; it has **not** been refreshed. It shows 1 package and 2 audit rows, and the status counts have changed since. The live dashboard (`pnpm server` + `pnpm forge:dev`) is the reference.*
 
-## Use the jq package from an MCP client
+## Use a package from an MCP client
 
 ```bash
-pnpm demo                                     # forges .capforge/demo/package
-node packages/bridge-mcp/src/bin/capforge-mcp.ts --package .capforge/demo/package
+pnpm capforge forge jq
+pnpm capforge mcp-config jq-capabilities      # prints JSON with absolute paths (add --no-sandbox on Windows/macOS)
 ```
 
-Client configuration (stdio), e.g. for Claude Desktop / Cursor:
-
-```json
-{ "mcpServers": { "capforge-jq": { "command": "node", "args": [
-  "/abs/path/CAPFORGE/packages/bridge-mcp/src/bin/capforge-mcp.ts", "--package", "/abs/path/CAPFORGE/.capforge/demo/package"
-] } } }
-```
+Paste the JSON into your client's MCP configuration (Claude Desktop, Cursor, VS Code: `--format`). The standalone server
+`packages/bridge-mcp/src/bin/capforge-mcp.ts --package <dir>` still works and takes the same options.
 
 Defaults are least-privilege: only operations needing no approval are granted, only the `read` class is allowed. Audit logs and artifacts default to an absolute state directory (`$CAPFORGE_HOME`, else `~/.capforge/mcp`), not the directory the client launches the server from. Capability packages are **trusted code until signing exists**: a package carries the executable path, argv templates and permissions, and its checksums prove integrity, not who wrote it. Only serve packages you forged yourself.
 `--grant`, `--allow read,write`, `--approve <op>` and `--workspace <dir>` (required for sqlite3 database paths) widen this explicitly.
@@ -78,6 +106,7 @@ Defaults are least-privilege: only operations needing no approval are granted, o
 | `packages/bridge-mcp` | Protocol | native MCP server + `capforge-mcp` CLI |
 | `packages/registry` | Control | local, integrity-verified package registry |
 | `apps/server` | Control | Fastify API (localhost-only) |
+| `apps/cli` | Surface | the `capforge` command ([docs/cli](docs/cli/README.md)) |
 | `apps/forge` | Control | Next.js dashboard (live data only) |
 | `adapters/jq` | — | jq adapter profile (first target) |
 | `adapters/sqlite3` | — | sqlite3 adapter profile (HAR-1 / M2) |

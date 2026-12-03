@@ -171,7 +171,7 @@ export class Harness {
       ({ argv, redacted } = buildArgvWithRedaction(op.execution, args));
       stdin = buildStdin(op.execution, args);
     } catch (e) {
-      return fail("INVALID_INPUT", e instanceof Error ? e.message : String(e));
+      return fail(e instanceof CapforgeError ? e.code : "INVALID_INPUT", e instanceof Error ? e.message : String(e));
     }
 
     const exe = this.map.target.executablePath as string;
@@ -460,7 +460,15 @@ function buildStdin(exec: CliExecution, input: Record<string, unknown>): string 
   const s = exec.stdin;
   if (s.mode === "none") return undefined;
   const v = input[s.from];
-  if (s.mode === "json") return v === undefined ? "" : JSON.stringify(v);
+  if (s.mode === "json") {
+    if (v === undefined && s.requiredUnless && input[s.requiredUnless] !== true) {
+      throw new CapforgeError(
+        "INPUT_REQUIRED",
+        `'${s.from}' is required (the JSON value to process). Pass it, or set ${s.requiredUnless}: true to run without input.`,
+      );
+    }
+    return v === undefined ? "" : JSON.stringify(v);
+  }
   if (typeof v !== "string") throw new Error(`input ${s.from} must be a string`);
   return v;
 }

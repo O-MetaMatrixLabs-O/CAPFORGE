@@ -48,7 +48,7 @@ Failures carry a code: `SQL_REJECTED` (CAPFORGE policy; the message says why and
 forms (`PRAGMA x = v` and `PRAGMA x(v)` for pragmas that do not take an argument when reading) are rejected.
 
 The classified class must be in the operation's `execution.guards.sql.allowedClasses`. Read
-operations additionally open the database with `-readonly` and `PRAGMA query_only=ON`.
+operations additionally open the database with `-readonly` (an earlier `-cmd "PRAGMA query_only=ON"` was removed: sqlite3 3.54 with `-bail` silently skips the statement after a SQL `-cmd`).
 
 A new permission class, `schema`, is added to the Capability Specification so CREATE/ALTER is
 distinct from row `write` and from `destructive` DROP. It requires approval, like `write`.

@@ -26,6 +26,9 @@ importers:
       '@capforge/capability-spec':
         specifier: workspace:*
         version: link:packages/capability-spec
+      '@capforge/cli':
+        specifier: workspace:*
+        version: link:apps/cli
       '@capforge/engine':
         specifier: workspace:*
         version: link:packages/engine
@@ -59,6 +62,30 @@ importers:
       '@capforge/capability-spec':
         specifier: workspace:*
         version: link:../../packages/capability-spec
+
+  apps/cli:
+    dependencies:
+      '@capforge/adapter-jq':
+        specifier: workspace:*
+        version: link:../../adapters/jq
+      '@capforge/adapter-sqlite3':
+        specifier: workspace:*
+        version: link:../../adapters/sqlite3
+      '@capforge/bridge-mcp':
+        specifier: workspace:*
+        version: link:../../packages/bridge-mcp
+      '@capforge/capability-spec':
+        specifier: workspace:*
+        version: link:../../packages/capability-spec
+      '@capforge/engine':
+        specifier: workspace:*
+        version: link:../../packages/engine
+      '@capforge/registry':
+        specifier: workspace:*
+        version: link:../../packages/registry
+      '@modelcontextprotocol/client':
+        specifier: 2.4.0
+        version: 2.4.0
 
   apps/forge:
     dependencies:

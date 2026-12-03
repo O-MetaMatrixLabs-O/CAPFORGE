@@ -9,12 +9,12 @@
  *   tests/cases.json              validation cases (re-runnable)
  *   validation/report.json        validation results against the real target
  *   security/permissions.json     permission classes, approval requirements, side effects
- *   mcp/server.json               how to expose the package via capforge-mcp (stdio)
+ *   mcp/server.json               template for exposing the package with `capforge serve` (stdio)
  *   documentation/README.md       generated operation reference
  *   checksums.json                sha256 of every other file (signatures: Planned)
  */
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
-import { dirname, join, relative } from "node:path";
+import { dirname, join, relative, sep } from "node:path";
 import {
   CapabilityMap,
   PackageManifest,
@@ -76,18 +76,20 @@ export async function compilePackage(opts: CompileOptions): Promise<LoadedPackag
     "mcp/server.json",
     json({
       transport: "stdio",
-      command: "node",
+      command: "capforge",
       args: [
-        "packages/bridge-mcp/src/bin/capforge-mcp.ts",
-        "--package",
-        "<path-to-this-package>",
+        "serve",
+        "<package-name-or-directory>",
         "--grant",
         map.operations
           .filter((o) => !needsApproval(o))
           .map((o) => o.id)
           .join(","),
       ],
-      note: "Generated tools call the shared CAPFORGE harness directly; grants default to operations that need no approval.",
+      note:
+        "Template only. Run `capforge mcp-config <package>` for a ready-to-paste client configuration with absolute paths " +
+        "for this machine. The package pins the target executable's absolute path and sha256 on the machine it was forged on, " +
+        "so forge it again (`capforge forge <target>`) on another machine.",
     }),
   );
   files.set("documentation/README.md", renderDocs(opts));
@@ -144,7 +146,7 @@ async function walk(dir: string, root = dir): Promise<string[]> {
     if (e.isSymbolicLink())
       throw new CapforgeError("PACKAGE_SYMLINK", `symlinks are not allowed in packages: ${relative(root, p)}`);
     if (e.isDirectory()) out.push(...(await walk(p, root)));
-    else out.push(relative(root, p));
+    else out.push(relative(root, p).split(sep).join("/")); // manifest keys are always forward-slash
   }
   return out;
 }

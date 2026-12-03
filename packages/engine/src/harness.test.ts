@@ -96,3 +96,26 @@ describe("harness against real jq", () => {
     expect(verifyAuditChain(audit.records)).toEqual({ valid: true });
   });
 });
+
+describe("jq.eval input is required unless nullInput (audit leftover)", () => {
+  it("fails with INPUT_REQUIRED instead of silently returning an empty result", async () => {
+    const { map } = await forgedJqPackage();
+    const harness = new Harness({
+      map,
+      policy: new Policy({ grants: "*", allowedPermissions: ["read"] }),
+      audit: new MemoryAuditLog(),
+    });
+    const ctx = { principal: "test", channel: "internal" as const };
+    const missing = await harness.invoke("jq.eval", { filter: "1 + 1" }, ctx);
+    expect(missing).toMatchObject({ ok: false, error: { code: "INPUT_REQUIRED" } });
+    expect(JSON.stringify(missing)).toContain("nullInput");
+    const explicitFalse = await harness.invoke("jq.eval", { filter: "1 + 1", nullInput: false }, ctx);
+    expect(explicitFalse).toMatchObject({ ok: false, error: { code: "INPUT_REQUIRED" } });
+    const nullInput = await harness.invoke("jq.eval", { filter: "1 + 1", nullInput: true }, ctx);
+    expect(nullInput).toMatchObject({ ok: true, output: { results: [2] } });
+    const withInput = await harness.invoke("jq.eval", { filter: ".", input: 5 }, ctx);
+    expect(withInput).toMatchObject({ ok: true, output: { results: [5] } });
+    const nullValue = await harness.invoke("jq.eval", { filter: ".", input: null }, ctx);
+    expect(nullValue).toMatchObject({ ok: true, output: { results: [null] } });
+  });
+});

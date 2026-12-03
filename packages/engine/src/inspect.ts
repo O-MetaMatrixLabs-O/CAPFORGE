@@ -40,7 +40,7 @@ export function parseHelpOptions(
 } {
   const options: ObservedOption[] = [];
   const lineEvidence: Evidence[] = [];
-  const lines = helpText.split("\n");
+  const lines = helpText.split(/\r?\n/); // Windows tools emit CRLF; `.` in the option regexes does not match \r;
   lines.forEach((line, index) => {
     const m = OPTION_LINE.exec(line);
     let short: string | undefined;

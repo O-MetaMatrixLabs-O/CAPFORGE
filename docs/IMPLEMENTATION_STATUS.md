@@ -79,3 +79,11 @@ Last updated: 2026-12-03. The same data is served live at `GET /api/status` and 
 | Dashboard | Target Discovery, RE Workspace, Harness Workspace, Graph Explorer, MCP Gateway, Registry UI, Execution Monitor, Security Center, Package Mgmt, Settings | **Planned** | `apps/forge` |
 | Integrations | EIDOLON adapter | **Planned** | — |
 | Research | NSF SBIR Phase I research design (discovery vs capability generation) | **In research** | `docs/research/phase1/` |
+| CLI | `capforge` command: doctor, forge (jq, sqlite3), serve, mcp-config, list, inspect, demo; friendly errors, documented exit codes | **Verified** | `apps/cli, docs/cli/README.md` |
+| CLI | Two-target demo (jq + sqlite3: discover, validate, package, serve over MCP stdio, call, audit); idempotent | **Verified** | `apps/cli/src/commands/demo.ts, tests/integration/cli-e2e.test.ts` |
+| CLI | Forge for arbitrary CLIs (generic discovery; only reviewed adapters jq and sqlite3 are supported) | **Planned** | — |
+| CLI | Rebind a package to another machine's binary (packages pin an absolute path + sha256 per machine; registry index is relocatable) | **Planned** | `docs/cli/README.md` |
+| CLI | Published npm package / installer for `capforge` | **Planned** | — |
+| Platform | Windows: CLI, engine paths and demo run with the sandbox explicitly off (tested on the GitHub windows-latest runner; no real user machine) | **Tested** | `.github/workflows/ci.yml (windows job)` |
+| Platform | Windows OS sandbox (AppContainer + Job Object candidate; research only, nothing built) | **In research** | `docs/adr/0014-windows-sandbox-research.md` |
+| Platform | macOS: CLI and engine untested; no sandbox | **Unsupported** | `docs/adr/0014-windows-sandbox-research.md` |

@@ -11,6 +11,7 @@ import { readAuditLog, verifyAuditChain } from "@capforge/engine";
 import { Client } from "@modelcontextprotocol/client";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 import { afterEach, describe, expect, it } from "vitest";
+import { mcpServerEnv } from "../helpers/mcp-env.ts";
 import { forgedSqlite3Package } from "../helpers/sqlite3.ts";
 
 const BIN = resolve(import.meta.dirname, "../../packages/bridge-mcp/src/bin/capforge-mcp.ts");
@@ -37,6 +38,7 @@ async function connect(extraArgs: string[] = [], workspaceDir?: string) {
       "test-client",
       ...extraArgs,
     ],
+    env: mcpServerEnv(),
     stderr: "ignore",
   });
   client = new Client({ name: "capforge-test-client", version: "0.0.0" });

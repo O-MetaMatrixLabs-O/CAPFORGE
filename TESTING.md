@@ -24,18 +24,23 @@ API and MCP tests forge a real jq package once per file (`tests/helpers/jq.ts`) 
 | API | `apps/server/src/errors.test.ts` | 400/415/413/404 with stable codes for bad JSON, content type, oversize, unknown route |
 | Integration | `tests/integration/mcp-availability.test.ts` | In-process MCP client: no approval-gated or workspace-less tool is listed unless it can succeed |
 | Security regression | `packages/engine/src/sql-corpus.test.ts`, `tests/integration/sql-corpus-e2e.test.ts`, `tests/helpers/sql-corpus.ts` | 97-statement mutation/evasion/false-positive corpus through the classifier and through real sqlite3 (database file byte-identical afterwards); rejection messages; plan analysis on synthetic plans |
+| CLI unit + command | `apps/cli/src/cli.test.ts`, `apps/cli/src/commands.test.ts` | Argument parsing and `--help` for every command, error format, exit codes, no stack without `--debug`, doctor on Linux/Windows/macOS inputs (simulated platforms), mcp-config JSON for all clients incl. Windows paths with spaces, list/inspect output |
+| CLI end to end (real jq, sqlite3) | `tests/integration/cli-e2e.test.ts` | `forge` validates against the real binaries and is idempotent, `mcp-config` output launches a working server for a real MCP client, a moved registry still works, `demo` passes 10/10 twice |
+| Windows semantics (simulated on any OS) | `packages/engine/src/windows-compat.test.ts` | `.exe` lookup, reserved device names, trailing dots, SystemRoot-based environment; the real Windows run is the CI job |
 | Docs | `tests/docs-sync.test.ts` | Generated status matrix and JSON Schemas are current |
 
 Also in CI: `pnpm demo` (end-to-end script), `pnpm forge:build`, `pnpm audit --audit-level high`, SBOM generation.
 
 **Not yet covered (Planned):** dashboard E2E (Playwright), MCP conformance against multiple protocol versions, fuzzing of
-argv/schema boundaries, mutation testing, performance baselines, Windows/macOS runners.
+argv/schema boundaries, mutation testing, performance baselines, a macOS runner, Node 22 on Windows, any Windows isolation test (there is no Windows sandbox).
 
-## Last local run (2026-12-03, Node 24.22.1, jq 1.7, sqlite3 3.46.1)
+## Last local run (2026-12-03, Node 24.22.1, jq 1.7, sqlite3 3.46.1 and again with sqlite3 3.54.1)
 
-`pnpm install --frozen-lockfile`, `pnpm lint`, `pnpm typecheck` and `pnpm test:coverage` all passed: 23 files, 326 tests. 211 of those are parametrized cases of the 97-statement SQL corpus (run twice: classifier and end to end), so the number overstates breadth; 115 are individual behaviour tests. `pnpm demo` also passed. CI results are on the pull request.
+`pnpm install --frozen-lockfile`, `pnpm lint`, `pnpm typecheck` and `pnpm test:coverage` all passed: 29 files, 421 tests (0 skipped on Linux). Large parts of the count are parametrized: 211 cases of the 97-statement SQL corpus (run twice: classifier and end to end), so the number overstates breadth. `pnpm demo` also passed (10/10 checks). CI results are on the pull request.
 
-**Coverage** (v8, `pnpm test:coverage`, measured not enforced; no threshold yet): statements 87.4% (about 1322/1513), branches 78.1% (847/1084), functions 91.5% (195/213), lines 91.3% (about 1212/1327); the covered-line counts move by a line or two between runs because some concurrency paths are timing dependent. Included: `packages/*`, `adapters/*`, `apps/server`. Not measured: code that only runs in subprocesses (the `capforge-mcp` bin and tests that spawn it) and the Forge UI. CI prints the same summary to the job summary on Node 24 (`scripts/coverage-summary.ts`).
+**Windows (GitHub `windows-latest`, CI job "Windows (no sandbox ...)")**: Node 24, jq 1.8.2 and sqlite3 3.54.1 from Chocolatey, sandbox explicitly off. 28 of 29 files and 389 of 421 tests ran and passed; 32 are skipped by design: the Linux-only bubblewrap escape corpus (20), the sandbox policy tests that need bwrap (8), the POSIX-only sandbox runner cases (2: the POSIX environment key set and prlimit), and 2 CLI tests that require the Linux sandbox. Those skips say nothing about isolation on Windows: **there is none**, and it is not tested. The job then runs `capforge --help`, `doctor`, `demo --no-sandbox` and `forge jq` + `mcp-config` (parsed with PowerShell). Not run anywhere: Node 22 on Windows, macOS, a real user's Windows machine.
+
+**Coverage** (v8, `pnpm test:coverage`, measured not enforced; no threshold yet): statements 86.6% (2082/2405), branches 75.9% (1287/1696), functions 87.2% (328/376), lines 89.9% (1896/2108); the covered-line counts move by a line or two between runs because some concurrency paths are timing dependent. Included: `packages/*`, `adapters/*`, `apps/server`, `apps/cli`. The figures are lower than the previous run because new code was added and `packages/bridge-mcp/src/serve.ts` is exercised only through subprocess tests. Not measured: code that only runs in subprocesses (the `capforge-mcp` bin and tests that spawn it) and the Forge UI. CI prints the same summary to the job summary on Node 24 (`scripts/coverage-summary.ts`).
 
 ## sqlite3 adapter
 

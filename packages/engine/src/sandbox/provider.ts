@@ -8,6 +8,7 @@
  * the same mode). It is loud: a warning on stderr once per process, and every audit record of an execution carries
  * `sandbox.provider = "process"`, `isolated: false`.
  */
+import { existsSync } from "node:fs";
 import type { ExecutionProvider } from "../interfaces.ts";
 import { runSandboxed } from "../sandbox.ts";
 import { CapforgeError } from "../util.ts";
@@ -86,6 +87,35 @@ export function sandboxStatus(mode: SandboxMode = sandboxModeFromEnv()): {
     };
   }
   return { mode, available: true, detail: `bubblewrap at ${bwrap}` };
+}
+
+const PROBE_EXECUTABLES = ["/usr/bin/true", "/bin/true"];
+
+/**
+ * Actually start the sandbox once (runs `true` inside it). Unlike `sandboxStatus` this finds problems that only show
+ * when namespaces are created: AppArmor/sysctl restrictions on user namespaces, containers without privileges, ...
+ * Returns the refusal message when it does not work. Does not touch the user's files.
+ */
+export async function probeSandbox(): Promise<{ ok: true } | { ok: false; code: string; message: string }> {
+  const exe = PROBE_EXECUTABLES.find((p) => existsSync(p));
+  if (!exe)
+    return { ok: false, code: "SANDBOX_UNAVAILABLE", message: "no 'true' binary found to test the sandbox with" };
+  try {
+    const r = await bwrapExecutionProvider.run({
+      executable: exe,
+      args: [],
+      limits: { timeoutMs: 10_000, maxOutputBytes: 4096 },
+    });
+    return r.exitCode === 0
+      ? { ok: true }
+      : { ok: false, code: "SANDBOX_FAILED", message: `probe exited with ${r.exitCode}: ${r.stderr.trim()}` };
+  } catch (e) {
+    return {
+      ok: false,
+      code: e instanceof CapforgeError ? e.code : "SANDBOX_FAILED",
+      message: e instanceof Error ? e.message : String(e),
+    };
+  }
 }
 
 export function assertSandboxCode(e: unknown): e is CapforgeError {

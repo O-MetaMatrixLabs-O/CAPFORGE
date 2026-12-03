@@ -6,11 +6,11 @@
  * the network. It is used only when the operator explicitly disables the OS sandbox (`CAPFORGE_SANDBOX=off`,
  * `--no-sandbox`); the default is the bubblewrap provider in `./sandbox/bwrap.ts` (ADR-0013).
  */
-import { spawn } from "node:child_process";
+import { type ChildProcess, spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { isAbsolute, join } from "node:path";
 
 export interface SandboxLimits {
   timeoutMs: number;
@@ -67,6 +67,25 @@ export interface SandboxResult {
 const PRLIMIT_CANDIDATES = ["/usr/bin/prlimit", "/bin/prlimit"];
 const SAFE_PATH = "/usr/local/bin:/usr/bin:/bin";
 
+/**
+ * Minimal environment for the unsandboxed `process` provider. Windows programs need SystemRoot to load system DLLs
+ * and Winsock; TEMP/TMP point at the scratch directory. Nothing else is inherited.
+ */
+export function processEnv(workdir: string, platform: NodeJS.Platform = process.platform): NodeJS.ProcessEnv {
+  if (platform === "win32") {
+    const systemRoot = process.env.SystemRoot ?? process.env.SYSTEMROOT ?? "C:\\Windows";
+    return {
+      SystemRoot: systemRoot,
+      PATH: `${systemRoot}\\System32;${systemRoot}`,
+      TEMP: workdir,
+      TMP: workdir,
+      HOME: workdir,
+      USERPROFILE: workdir,
+    };
+  }
+  return { PATH: SAFE_PATH, HOME: workdir, LANG: "C.UTF-8", LC_ALL: "C.UTF-8", TMPDIR: workdir };
+}
+
 export function findPrlimit(): string | undefined {
   if (process.platform !== "linux") return undefined;
   return PRLIMIT_CANDIDATES.find((p) => existsSync(p));
@@ -91,6 +110,28 @@ export interface CapturedRun {
   durationMs: number;
   /** Text read from extra pipe fds (index 0 = fd 3 …) that were opened for reading. */
   extraOut: string[];
+}
+
+/**
+ * Kill a child and, on Windows, its descendants. A Windows "shim" executable (Chocolatey installs one per tool) starts
+ * the real program as a child, and `child.kill()` ends only the shim, leaving the real process running and holding the
+ * output pipes open, so a timeout would never complete. `taskkill /T /F` ends the whole tree. No shell is involved.
+ */
+export function killTree(child: ChildProcess): void {
+  if (process.platform === "win32" && child.pid !== undefined) {
+    // taskkill ends the parent too; killing the parent first would orphan the descendants it must find.
+    try {
+      const tk = spawn("taskkill", ["/pid", String(child.pid), "/T", "/F"], { windowsHide: true, stdio: "ignore" });
+      tk.on("error", () => child.kill("SIGKILL"));
+      tk.on("close", (code) => {
+        if (code !== 0) child.kill("SIGKILL");
+      });
+      return;
+    } catch {
+      /* fall through to the plain kill */
+    }
+  }
+  child.kill("SIGKILL");
 }
 
 /**
@@ -129,7 +170,7 @@ export function spawnCaptured(
 
     const timer = setTimeout(() => {
       timedOut = true;
-      child.kill("SIGKILL");
+      killTree(child);
     }, opts.timeoutMs);
 
     const onData = (chunks: Buffer[], isOut: boolean) => (chunk: Buffer) => {
@@ -137,7 +178,7 @@ export function spawnCaptured(
       else errBytes += chunk.length;
       if ((isOut ? outBytes : errBytes) > opts.maxOutputBytes) {
         outputLimitExceeded = true;
-        child.kill("SIGKILL");
+        killTree(child);
         return;
       }
       chunks.push(chunk);
@@ -177,7 +218,7 @@ export function spawnCaptured(
 
 /** The `process` provider: a plain child process. No filesystem or network isolation. */
 export async function runSandboxed(req: SandboxRequest): Promise<SandboxResult> {
-  if (!req.executable.startsWith("/")) {
+  if (!isAbsolute(req.executable)) {
     throw new Error("sandbox: executable must be an absolute path");
   }
   const workdir = await mkdtemp(join(tmpdir(), "capforge-run-"));
@@ -189,7 +230,7 @@ export async function runSandboxed(req: SandboxRequest): Promise<SandboxResult> 
   try {
     const r = await spawnCaptured(file, args, {
       cwd: workdir,
-      env: { PATH: SAFE_PATH, HOME: workdir, LANG: "C.UTF-8", LC_ALL: "C.UTF-8", TMPDIR: workdir },
+      env: processEnv(workdir),
       stdin: req.stdin,
       timeoutMs: req.limits.timeoutMs,
       maxOutputBytes: req.limits.maxOutputBytes,

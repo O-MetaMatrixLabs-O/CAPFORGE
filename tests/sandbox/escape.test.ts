@@ -48,8 +48,10 @@ async function bwrapUsable(): Promise<{ ok: boolean; why: string }> {
     return { ok: false, why: e instanceof Error ? e.message : String(e) };
   }
 }
-const usable = await bwrapUsable();
-if (!usable.ok && (process.env.CI || process.env.CAPFORGE_REQUIRE_SANDBOX_TESTS === "1")) {
+// There is no sandbox implementation off Linux (ADR-0014): the corpus is Linux-only by design, not a vacuous pass.
+const onLinux = process.platform === "linux";
+const usable = onLinux ? await bwrapUsable() : { ok: false, why: `no sandbox on ${process.platform}` };
+if (onLinux && !usable.ok && (process.env.CI || process.env.CAPFORGE_REQUIRE_SANDBOX_TESTS === "1")) {
   throw new Error(`sandbox escape tests cannot run in CI: ${usable.why}. Refusing to pass vacuously.`);
 }
 if (!usable.ok) console.warn(`[sandbox escape corpus] SKIPPED locally: ${usable.why}`);
@@ -63,6 +65,7 @@ let port = 0;
 let connections = 0;
 
 beforeAll(async () => {
+  if (!usable.ok) return;
   // Planted secrets live under the real home directory, outside any workspace and outside /tmp.
   secretDir = await mkdtemp(join(homedir(), ".capforge-escape-"));
   await writeFile(join(secretDir, "secret.txt"), `${SECRET}\n`);
@@ -79,6 +82,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
+  if (!usable.ok) return;
   server?.close();
   await rm(secretDir, { recursive: true, force: true });
   await rm(workspace, { recursive: true, force: true });

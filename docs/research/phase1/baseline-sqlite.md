@@ -33,7 +33,7 @@ Against the *real* `/usr/bin/sqlite3` 3.46.1 binary (not a mock):
 - Synthesis offers those operations only if required flags were observed (all 7 of 7 were offered).
 - 17 hand-authored validation cases all pass against the real binary (17/17).
 - Default least-privilege MCP exposure shows only the 4 `read` tools. Write, schema, and destructive tools stay hidden until they are granted *and* approved. Destructive execution, when authorized, runs against a throwaway database copy.
-- Runtime enforcement is stronger than labels: `sqlite3.query` opens the database read-only (`-readonly` and `PRAGMA query_only=ON`); every caller-supplied SQL statement is classified by a fail-closed lexer plus SQLite `EXPLAIN` opcodes (`packages/engine/src/sql-classify.ts`, ADR-0012 on the PR #2 branch); multi-statement input, dot-commands in SQL, `ATTACH`, `load_extension`, and unclassifiable input are refused.
+- Runtime enforcement is stronger than labels: `sqlite3.query` opens the database read-only (`-readonly`; a `-cmd PRAGMA query_only=ON` was dropped after it broke on sqlite3 3.54); every caller-supplied SQL statement is classified by a fail-closed lexer plus SQLite `EXPLAIN` opcodes (`packages/engine/src/sql-classify.ts`, ADR-0012 on the PR #2 branch); multi-statement input, dot-commands in SQL, `ATTACH`, `load_extension`, and unclassifiable input are refused.
 - Workspace path confinement rejects path traversal outside the workspace.
 
 What it does **not** demonstrate:
@@ -71,7 +71,7 @@ Parser gaps for the 3 unparsed help lines: `--` (end-of-options delimiter), `-A 
 | Observed (parsed) CLI options | **28** | Unparsed: `--slurpfile name file` (heuristic RE-2) and `--` (end-of-options) |
 | Generated operations | **0** | |
 | Manually implemented operations | **4** | `jq.version`, `jq.eval`, `jq.validate_json`, `jq.eval_to_artifact` |
-| Hand-authored validation cases | **15** | 15/15 passed |
+| Hand-authored validation cases | **16** | 16/16 passed |
 | Default MCP-visible tools | **3** | The `read` operations; `jq.eval_to_artifact` is `write` and hidden without grant + approval |
 
 ## How to regenerate every number

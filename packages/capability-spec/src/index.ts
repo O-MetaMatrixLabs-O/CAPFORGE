@@ -137,7 +137,15 @@ export const CliExecution = z.object({
   stdin: z
     .discriminatedUnion("mode", [
       z.object({ mode: z.literal("none") }),
-      z.object({ mode: z.literal("json"), from: InputName }),
+      z.object({
+        mode: z.literal("json"),
+        from: InputName,
+        /**
+         * Fail with INPUT_REQUIRED when `from` is absent and this boolean input is not true. Stops the target from
+         * silently reading an empty stdin (jq: no `input` and no `nullInput` used to return `[]`).
+         */
+        requiredUnless: InputName.optional(),
+      }),
       z.object({ mode: z.literal("text"), from: InputName }),
     ])
     .default({ mode: "none" }),

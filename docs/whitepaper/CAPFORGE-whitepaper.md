@@ -7,7 +7,7 @@
 
 > **Implementation status update (2026-11-26, after the first CI run).** The milestone-1 vertical slice now runs end to
 > end against the real `jq` binary and passes in CI on Node 22 and 24 (PR #1): intake → inspection evidence → capability
-> map → declarative harness → 15/15 validation cases → Capability Package → native MCP server (stdio, SDK v2) → external
+> map → declarative harness → 16/16 validation cases → Capability Package → native MCP server (stdio, SDK v2) → external
 > MCP client discovery and invocation → hash-chained audit record. This is verification by CAPFORGE's own automated
 > tests, **not independent third-party verification**. Labels below that say "not yet verified" refer to the draft's
 > writing time; the authoritative status is [docs/IMPLEMENTATION_STATUS.md](../IMPLEMENTATION_STATUS.md). Most platform

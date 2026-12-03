@@ -358,6 +358,54 @@
       "feature": "NSF SBIR Phase I research design (discovery vs capability generation)",
       "status": "In research",
       "where": "docs/research/phase1/"
+    },
+    {
+      "area": "CLI",
+      "feature": "`capforge` command: doctor, forge (jq, sqlite3), serve, mcp-config, list, inspect, demo; friendly errors, documented exit codes",
+      "status": "Verified",
+      "where": "apps/cli, docs/cli/README.md"
+    },
+    {
+      "area": "CLI",
+      "feature": "Two-target demo (jq + sqlite3: discover, validate, package, serve over MCP stdio, call, audit); idempotent",
+      "status": "Verified",
+      "where": "apps/cli/src/commands/demo.ts, tests/integration/cli-e2e.test.ts"
+    },
+    {
+      "area": "CLI",
+      "feature": "Forge for arbitrary CLIs (generic discovery; only reviewed adapters jq and sqlite3 are supported)",
+      "status": "Planned",
+      "where": ""
+    },
+    {
+      "area": "CLI",
+      "feature": "Rebind a package to another machine's binary (packages pin an absolute path + sha256 per machine; registry index is relocatable)",
+      "status": "Planned",
+      "where": "docs/cli/README.md"
+    },
+    {
+      "area": "CLI",
+      "feature": "Published npm package / installer for `capforge`",
+      "status": "Planned",
+      "where": ""
+    },
+    {
+      "area": "Platform",
+      "feature": "Windows: CLI, engine paths and demo run with the sandbox explicitly off (tested on the GitHub windows-latest runner; no real user machine)",
+      "status": "Tested",
+      "where": ".github/workflows/ci.yml (windows job)"
+    },
+    {
+      "area": "Platform",
+      "feature": "Windows OS sandbox (AppContainer + Job Object candidate; research only, nothing built)",
+      "status": "In research",
+      "where": "docs/adr/0014-windows-sandbox-research.md"
+    },
+    {
+      "area": "Platform",
+      "feature": "macOS: CLI and engine untested; no sandbox",
+      "status": "Unsupported",
+      "where": "docs/adr/0014-windows-sandbox-research.md"
     }
   ]
 }

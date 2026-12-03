@@ -2,7 +2,7 @@
   "name": "capforge",
   "private": true,
   "version": "0.1.0",
-  "description": "CAPFORGE \u2014 Capabilities Forge. Software capability discovery, harness generation, capability packages and native MCP integration.",
+  "description": "CAPFORGE — Capabilities Forge. Software capability discovery, harness generation, capability packages and native MCP integration.",
   "license": "Apache-2.0",
   "type": "module",
   "packageManager": "pnpm@10.34.6",
@@ -16,12 +16,13 @@
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "test:watch": "vitest",
-    "demo": "node scripts/demo-vertical-slice.ts",
+    "demo": "node apps/cli/src/bin/capforge.ts demo",
     "mcp:jq": "node packages/bridge-mcp/src/bin/capforge-mcp.ts",
     "server": "node apps/server/src/main.ts",
     "forge:dev": "pnpm --filter @capforge/forge dev",
     "forge:build": "pnpm --filter @capforge/forge build",
-    "docs:render": "node scripts/render-docs.ts"
+    "docs:render": "node scripts/render-docs.ts",
+    "capforge": "node apps/cli/src/bin/capforge.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.9",
@@ -35,7 +36,8 @@
     "@capforge/capability-spec": "workspace:*",
     "@capforge/bridge-mcp": "workspace:*",
     "@modelcontextprotocol/client": "2.4.0",
-    "@capforge/adapter-sqlite3": "workspace:*"
+    "@capforge/adapter-sqlite3": "workspace:*",
+    "@capforge/cli": "workspace:*"
   },
   "pnpm": {
     "overrides": {
