@@ -4,6 +4,17 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ## [Unreleased]
 
+### Added
+- sqlite3 adapter (`adapters/sqlite3`): intake and inspection of the real CLI (`-version`, `-help`, `.help`), seven operations across `read` / `write` / `schema` / `destructive` permission classes, workspace path confinement, fail-closed SQL classification (ADR-0012), validation against real sqlite3, native MCP exposure, and redacted audit records. Destructive operations require an explicit grant and approval token and are tested on a throwaway database copy.
+- Capability Specification: `schema` permission class (approval-required); `json` result mode; `sql-ident` argv token; `execution.guards` for workspace paths and SQL class enforcement; optional additional inspection probes.
+- Help parser support for sqlite3-style single-dash long options (`-readonly`, `-safe`, …).
+- `capforge-mcp --workspace` for allow-listed database directories.
+
+### Security
+- Read operations open databases with `-readonly`, `-safe`, `-nofollow`, and `PRAGMA query_only=ON`.
+- Multi-statement SQL, dot-commands, ATTACH, `load_extension`, and `VACUUM INTO` are rejected before spawn.
+
+
 ## [0.1.0] — 2026-11-26
 
 ### Added

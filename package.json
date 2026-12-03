@@ -32,7 +32,8 @@
     "@capforge/registry": "workspace:*",
     "@capforge/capability-spec": "workspace:*",
     "@capforge/bridge-mcp": "workspace:*",
-    "@modelcontextprotocol/client": "2.4.0"
+    "@modelcontextprotocol/client": "2.4.0",
+    "@capforge/adapter-sqlite3": "workspace:*"
   },
   "pnpm": {
     "overrides": {

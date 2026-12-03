@@ -1,0 +1,14 @@
+{
+  "name": "@capforge/adapter-sqlite3",
+  "version": "0.1.0",
+  "private": true,
+  "description": "CAPFORGE adapter profile for the sqlite3 CLI (https://www.sqlite.org/, public domain). Second adapter; destructive operations are policy-gated.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@capforge/capability-spec": "workspace:*"
+  }
+}

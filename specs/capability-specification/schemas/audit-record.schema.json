@@ -39,6 +39,7 @@
         "enum": [
           "read",
           "write",
+          "schema",
           "execute",
           "network",
           "administrative",
