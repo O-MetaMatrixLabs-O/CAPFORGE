@@ -47,7 +47,7 @@ node packages/bridge-mcp/src/bin/capforge-mcp.ts --package <dir> \
   [--audit <home>/audit/mcp.jsonl] [--artifacts <home>/artifacts] [--principal name]   # <home> = $CAPFORGE_HOME or ~/.capforge/mcp
 ```
 
-Do not run two servers at the same time against one audit file: cross-process hash-chain safety is not implemented (use a separate `--audit` per server).
+Several servers may share one audit file: appends are file-locked and the hash chain stays valid across processes. The lock is advisory and meant for processes on one machine (do not put the log on a network filesystem). MCP tools that could never succeed as configured (approval-gated without `--approve`, workspace-needing without `--workspace`) are not listed; the startup line on stderr says which were left out.
 
 Operations that need approval are not invocable over REST (no approval flow yet); use `--approve` on the MCP server. The dashboard binds `127.0.0.1` only; to expose it deliberately run `pnpm --filter @capforge/forge exec next start -p 3000 -H <address>` and put authentication in front of it.
 
