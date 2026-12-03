@@ -19,7 +19,7 @@ flowchart LR
     VAL["validate<br/>real-target cases"]
     CMP["compiler<br/>Capability Package"]
     H["Harness runtime<br/>policy · schemas · sandbox · audit"]
-    SB["sandbox<br/>spawn(no shell) · limits"]
+    SB["sandbox<br/>bubblewrap · seccomp · limits"]
     AUD[("audit JSONL<br/>hash chain")]
   end
   subgraph PP["Protocol Plane — The Bridge"]
@@ -78,7 +78,7 @@ sequenceDiagram
 3. Input size cap, Ajv validation against the operation's input schema.
 4. Executable sha256 re-checked against the pin (cached by inode/size/mtime).
 5. argv built from the template (each input is exactly one argv element; `--` before positional user input).
-6. Sandbox run (no shell, minimal env, scratch cwd, timeout, output cap, prlimit).
+6. Sandbox run: bubblewrap with the executable's files only, workspace ro/rw by permission class, no network unless `network`, seccomp, prlimit; no shell, minimal env, timeout, output cap. Refused if the sandbox is unavailable.
 7. Result mapping → optional artifact sink (no overwrite, safe names) → output schema validation.
 8. Audit record (always, including denials and failures).
 
@@ -97,7 +97,7 @@ Discovery statuses: `verified`, `inferred`, `inaccessible`, `unsupported`. Evide
 | --- | --- | --- |
 | Target adapters | `AdapterProfile` (declarative) in `adapters/*` | generated profiles; more execution kinds (HTTP API, MCP server, library) |
 | Analysis engines | built-in help/version probes | `engines/*` providers (REA via MCP), see `engines/README.md` |
-| Execution providers | process sandbox | bubblewrap, Docker/Podman (ADR-0007) |
+| Execution providers | bubblewrap (Linux, required by default), process (dev opt-out only) | nsjail, gVisor, Landlock, rootless Podman (ADR-0013) |
 | Protocol surfaces | MCP stdio, REST | Streamable HTTP + OAuth, generated CLI, TS/Python SDKs |
 | Registry backends | filesystem | SQLite/PostgreSQL index, remote/private registries |
 

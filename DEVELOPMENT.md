@@ -5,8 +5,20 @@
 - Node.js **24** (22.18+ also supported; both are tested in CI). Native TypeScript type stripping is required (ADR-0011).
 - pnpm 10 (`corepack enable` picks the version pinned in `package.json`).
 - `jq` 1.7.x on `PATH` (the vertical-slice target): `apt-get install jq` / `brew install jq`.
-- Linux recommended (`prlimit` from util-linux enables memory/CPU limits; on macOS those limits are skipped and reported
-  as `resourceLimitsApplied: false`).
+- Linux with **bubblewrap** and util-linux `prlimit` (the OS sandbox, ADR-0013): `sudo apt install bubblewrap`.
+  The sandbox is **required by default**; without it every target call fails with `SANDBOX_UNAVAILABLE`.
+  - Ubuntu 23.10+/24.04 restrict unprivileged user namespaces through AppArmor; bwrap then fails with `SANDBOX_FAILED`
+    ("setting up uid map: Permission denied" or similar). Either allow them system-wide
+    (`sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0`, which is what CI does on its throwaway runner,
+    and which weakens a host hardening measure), or add an AppArmor profile granting `userns` to `/usr/bin/bwrap`
+    (narrower; see Ubuntu's documentation on unprivileged user namespace restrictions).
+  - macOS / Windows / 32-bit ARM: there is no sandbox implementation. For development only you can run without it:
+    `CAPFORGE_SANDBOX=off pnpm test` (or `capforge-mcp --no-sandbox`). This prints a WARNING, `/api/health` reports
+    `sandbox.mode: "off"`, and every audit record says `sandbox.provider: "process", isolated: false`. With the sandbox
+    off, the escape corpus in `tests/sandbox/` is skipped locally (it fails instead when `CI` or
+    `CAPFORGE_REQUIRE_SANDBOX_TESTS=1` is set). Never use the opt-out with untrusted targets.
+  - `CAPFORGE_BWRAP=/path/to/bwrap` selects a specific bwrap; if that path does not exist, calls are refused (no
+    fallback).
 
 ## Clone, install, verify
 
@@ -44,7 +56,8 @@ Environment variables:
 ```bash
 node packages/bridge-mcp/src/bin/capforge-mcp.ts --package <dir> \
   [--grant jq.eval,jq.version | '*'] [--allow read,write] [--approve jq.eval_to_artifact] \
-  [--audit <home>/audit/mcp.jsonl] [--artifacts <home>/artifacts] [--principal name]   # <home> = $CAPFORGE_HOME or ~/.capforge/mcp
+  [--audit <home>/audit/mcp.jsonl] [--artifacts <home>/artifacts] [--principal name] \
+  [--no-sandbox]   # development only: run targets without the OS sandbox (loud, audited). <home> = $CAPFORGE_HOME or ~/.capforge/mcp
 ```
 
 Several servers may share one audit file: appends are file-locked and the hash chain stays valid across processes. The lock is advisory and meant for processes on one machine (do not put the log on a network filesystem). MCP tools that could never succeed as configured (approval-gated without `--approve`, workspace-needing without `--workspace`) are not listed; the startup line on stderr says which were left out.

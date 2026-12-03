@@ -383,6 +383,17 @@ export const AuditRecord = z.object({
   inputSha256: Sha256,
   target: z.object({ name: z.string(), executableSha256: Sha256.optional() }),
   argv: z.array(z.string()).optional(),
+  /** Isolation that applied to the execution (absent when nothing was executed, e.g. a policy denial). */
+  sandbox: z
+    .object({
+      provider: z.string(),
+      isolated: z.boolean(),
+      network: z.boolean(),
+      seccomp: z.boolean(),
+      mounts: z.array(z.object({ path: z.string(), mode: z.enum(["ro", "rw"]) })),
+      note: z.string().optional(),
+    })
+    .optional(),
   outcome: z
     .object({
       ok: z.boolean(),

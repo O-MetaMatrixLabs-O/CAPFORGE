@@ -20,8 +20,10 @@
  * (multi-statement leftover, `.shell`). See ADR-0012.
  */
 import { existsSync } from "node:fs";
+import { dirname } from "node:path";
 import type { PermissionClass } from "@capforge/capability-spec";
-import { runSandboxed } from "./sandbox.ts";
+import { defaultExecutionProvider } from "./sandbox/provider.ts";
+import type { SandboxRequest, SandboxResult } from "./sandbox.ts";
 import { CapforgeError } from "./util.ts";
 
 export type SqlPermissionClass = Extract<
@@ -48,6 +50,8 @@ export interface ClassifySqlOptions {
   databasePath?: string;
   /** Pinned sqlite3 executable, used when node:sqlite is unavailable. */
   executable?: string;
+  /** Runs the CLI fallback; defaults to the process's default (sandboxed) execution provider. */
+  run?: (req: SandboxRequest) => Promise<SandboxResult>;
 }
 
 const MUTATING_OPCODES = new Set([
@@ -694,19 +698,37 @@ async function explainOpcodes(sql: string, opts: ClassifySqlOptions): Promise<Pl
     const msg = e instanceof Error ? e.message : String(e);
     // Missing node:sqlite or experimental flag: fall back to the CLI.
     if (/cannot find module|experimental|not supported/i.test(msg)) {
-      return explainOpcodesViaCli(sql, dbPath, opts.executable);
+      return explainOpcodesViaCli(sql, dbPath, opts.executable, opts.run);
     }
     return { error: msg, sqliteError: true };
   }
 }
 
-async function explainOpcodesViaCli(sql: string, dbPath: string, executable: string | undefined): Promise<PlanResult> {
+async function explainOpcodesViaCli(
+  sql: string,
+  dbPath: string,
+  executable: string | undefined,
+  run: ((req: SandboxRequest) => Promise<SandboxResult>) | undefined,
+): Promise<PlanResult> {
   if (!executable) return { error: "sqlite3 executable is required to classify SQL (node:sqlite unavailable)" };
-  const res = await runSandboxed({
-    executable,
-    args: ["-batch", "-bail", "-readonly", "-safe", "-nofollow", "-json", "-cmd", ".explain off", dbPath, sql],
-    limits: { timeoutMs: 3_000, maxOutputBytes: 1024 * 1024, maxMemoryBytes: 256 * 1024 * 1024, cpuSeconds: 3 },
-  });
+  const runner =
+    run ??
+    ((req: SandboxRequest) =>
+      defaultExecutionProvider().run({
+        ...req,
+        mounts: dbPath === ":memory:" ? [] : [{ path: dirname(dbPath), writable: false }],
+      }));
+  let res: SandboxResult;
+  try {
+    res = await runner({
+      executable,
+      args: ["-batch", "-bail", "-readonly", "-safe", "-nofollow", "-json", "-cmd", ".explain off", dbPath, sql],
+      limits: { timeoutMs: 3_000, maxOutputBytes: 1024 * 1024, maxMemoryBytes: 256 * 1024 * 1024, cpuSeconds: 3 },
+    });
+  } catch (e) {
+    // Sandbox refused: fail closed (not a SQLite error).
+    return { error: e instanceof Error ? e.message : String(e) };
+  }
   if (res.timedOut) return { error: "EXPLAIN timed out" };
   if (res.exitCode !== 0) {
     return {

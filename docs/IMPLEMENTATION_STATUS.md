@@ -55,10 +55,15 @@ Last updated: 2026-12-03. The same data is served live at `GET /api/status` and 
 | Registry | Local file registry: install/list/search/get/remove(confirm); locked, atomic index and installs; latest = highest semver | **Tested** | `packages/registry` |
 | Registry | Remote/private registries, access control, dependency resolution | **Planned** | — |
 | Security | Deny-by-default policy, permission classes, approval gates | **Tested** | `packages/engine/src/policy.ts` |
-| Security | Process sandbox: no shell, minimal env, scratch cwd, timeout, output cap, prlimit | **Tested** | `packages/engine/src/sandbox.ts` |
+| Security | Process hygiene (inside the OS sandbox): no shell, minimal env, scratch cwd, timeout, output cap, prlimit | **Tested** | `packages/engine/src/sandbox.ts` |
 | Security | Executable hash pinning (refuse on mismatch) | **Tested** | `packages/engine/src/harness.ts` |
 | Security | Hash-chained JSONL audit log with redacted argv; safe for several processes sharing one file (file lock + tail re-read; fails closed on a corrupt tail) | **Tested** | `packages/engine/src/audit.ts, packages/engine/src/file-lock.ts` |
-| Security | Container / namespace isolation, network egress control | **Planned** | `docs/adr/0007-sandbox-strategy.md, docs/research/phase1/phase1-roadmap.md` |
+| Security | OS sandbox (bubblewrap) for every target process on Linux x86_64: minimal read-only filesystem, no network, pid/ipc/uts/user/mount namespaces, cap-drop, seccomp denylist, in-sandbox prlimit incl. process cap; fail closed (SANDBOX_UNAVAILABLE / SANDBOX_FAILED); escape corpus | **Tested** | `packages/engine/src/sandbox/, tests/sandbox/, docs/adr/0013-os-sandbox-bubblewrap.md` |
+| Security | OS sandbox on Linux aarch64 (Raspberry Pi 64-bit): seccomp table checked against kernel headers only, never run on ARM hardware | **Implemented** | `packages/engine/src/sandbox/seccomp.ts` |
+| Security | OS sandbox on macOS, Windows, 32-bit ARM (calls are refused unless CAPFORGE_SANDBOX=off) | **Planned** | `docs/adr/0013-os-sandbox-bubblewrap.md` |
+| Security | Per-call sandbox report in audit records (provider, isolated, network, seccomp, mounts) | **Tested** | `packages/engine/src/harness.ts, packages/capability-spec/src/index.ts` |
+| Security | Network egress allowlist for the network permission class (currently shares the host network) | **Planned** | `docs/adr/0013-os-sandbox-bubblewrap.md` |
+| Security | Additional isolation providers (nsjail cgroup limits, gVisor, Landlock fallback, seccomp allowlist) | **Planned** | `docs/adr/0013-os-sandbox-bubblewrap.md` |
 | Security | SBOM generation and dependency audit in CI (SBOM uploaded as a CI artifact; no local command) | **Implemented** | `.github/workflows/ci.yml` |
 | Security | Test coverage measured in CI with v8 (informational; no threshold yet) | **Implemented** | `vitest.config.ts, scripts/coverage-summary.ts` |
 | Security | Workspace path confinement for database file inputs | **Tested** | `packages/engine/src/workspace-path.ts` |

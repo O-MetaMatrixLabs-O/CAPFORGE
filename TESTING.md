@@ -1,12 +1,14 @@
 # Testing
 
 `pnpm test` runs Vitest across the workspace (`pnpm test:coverage` adds a v8 coverage report in `coverage/`, git-ignored). **No test mocks the target application**: harness, validation, registry,
-API and MCP tests forge a real jq package once per file (`tests/helpers/jq.ts`) and execute `/usr/bin/jq`.
+API and MCP tests forge a real jq package once per file (`tests/helpers/jq.ts`) and execute `/usr/bin/jq`. Since ADR-0013 those runs go through the bubblewrap sandbox, so the suite needs `bwrap` (or `CAPFORGE_SANDBOX=off`, see DEVELOPMENT.md). In CI the escape corpus refuses to skip.
 
 | Layer | Files | What it proves |
 | --- | --- | --- |
 | Contract | `packages/capability-spec/src/spec.test.ts` | Spec invariants (permission classes, id format, unsigned manifests, JSON Schema export) |
-| Unit + security regression | `packages/engine/src/sandbox.test.ts` | No shell interpretation, absolute executables, minimal env, scratch cwd removal, timeout kill, output cap, prlimit memory cap |
+| Unit + security regression | `packages/engine/src/sandbox.test.ts` | No shell interpretation, absolute executables, minimal env, scratch cwd removal, timeout kill, output cap, prlimit memory cap (process provider) |
+| Security: sandbox escape corpus | `tests/sandbox/escape.test.ts` | Hostile bash/python/jq targets cannot read `/etc/passwd`, a planted home-dir secret, `~/.ssh`, `/home`; cannot write outside the workspace or into a read-only workspace; cannot follow a workspace symlink out; no loopback or external network; cannot run `/bin/sh`, `id`, `python3`; no env leakage; no `/proc` view of host processes; fork bomb capped with no leftovers; timeout; output cap; `ptrace` refused by seccomp; jq `import` leak blocked with the filter guard removed. Each case (except the fork bomb, never run unsandboxed) is also run with the sandbox off and must succeed there, proving the test can fail |
+| Security: sandbox policy | `tests/sandbox/policy.test.ts` | Fail closed (`SANDBOX_UNAVAILABLE` with a missing bwrap, `SANDBOX_FAILED` when it does not start, no fallback for a wrong `CAPFORGE_BWRAP`), opt-out audited, ro/rw workspace per permission class, no network by default, bwrap argv, seccomp syscall numbers vs kernel headers, ELF reader |
 | Unit + integration | `intake-inspect.test.ts` | PATH resolution and rejection rules, help parsing with evidence, synthesis gating on observed options |
 | Unit | `policy-audit.test.ts` | Deny-by-default, permission classes, approvals, pre-approval scope; audit chain + tamper detection across instances |
 | Integration (real jq) | `harness.test.ts` | Typed I/O, injection resistance, schema rejection, `--arg` name validation, timeout, approval gate + no-overwrite, capability filtering, executable pin mismatch, audit redaction |

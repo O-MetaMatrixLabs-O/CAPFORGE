@@ -302,7 +302,8 @@ export const jqProfile: AdapterProfile = AdapterProfile.parse({
     {
       name: "environment is minimal",
       operationId: "jq.eval",
-      input: { filter: "$ENV | keys", nullInput: true },
+      // PWD is set to the private /tmp by bubblewrap; it carries no host information.
+      input: { filter: '$ENV | keys - ["PWD"]', nullInput: true },
       expect: { outcome: "ok", output: { results: [["HOME", "LANG", "LC_ALL", "PATH", "TMPDIR"]] } },
     },
     {

@@ -4,6 +4,18 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ## [Unreleased]
 
+### Security (sandbox milestone, 2026-12-03, ADR-0013)
+- **OS sandbox for every target process.** On Linux, inspection probes, tool calls and the SQL `EXPLAIN` probe run inside bubblewrap: an empty root with only the executable and its ELF interpreter/libraries bound read-only (resolved by parsing ELF headers, never by running `ldd`), private `/proc`, minimal `/dev`, a 64 MiB tmpfs `/tmp`; user/mount/pid/ipc/uts/cgroup/network namespaces; `--disable-userns`, `--cap-drop ALL`, `--new-session`, `--die-with-parent`, `--clearenv`; a seccomp-BPF denylist of 51 syscalls (EPERM; x32 and foreign architectures refused); `prlimit` inside the sandbox for address space, CPU seconds, 64 open files, no core dumps and 32 processes.
+- Per-call policy from the permission class: the workspace is mounted only for workspace-guarded operations, read-only unless the operation is write/schema/administrative/destructive (which run only after policy and approval). Network only for the `network` class.
+- **Fail closed:** the sandbox is required by default on every platform. Missing bwrap/prlimit, a non-Linux host, a non-64-bit-ELF executable, or a sandbox that does not start → `SANDBOX_UNAVAILABLE` / `SANDBOX_FAILED`, audited with `note: "refused: nothing was executed"`. **Breaking:** machines without bubblewrap (including all macOS/Windows hosts) can no longer run targets unless they opt out.
+- Development opt-out: `CAPFORGE_SANDBOX=off` or `capforge-mcp --no-sandbox`. Prints a WARNING, shows in `/api/health` (`sandbox.mode`) and in every audit record.
+- Audit records carry `sandbox` (provider, isolated, network, seccomp, mounts with ro/rw; optional note). The JSON Schema is regenerated.
+- Permanent escape corpus (`tests/sandbox/escape.test.ts`, 20 cases) and policy tests (`tests/sandbox/policy.test.ts`, 14 cases), with "teeth" controls that show each attack succeeding with the sandbox off. CI installs bubblewrap, relaxes Ubuntu 24.04's AppArmor user-namespace restriction on the runner, and refuses to skip these tests.
+
+### Changed
+- jq validation case "environment is minimal" now ignores `PWD`, which bubblewrap always sets (to the private `/tmp`).
+- `Harness`, `inspectLocalCli` and the SQL classifier default to the bubblewrap provider (`defaultExecutionProvider()`), which honours `CAPFORGE_SANDBOX`.
+
 ### Fixed (audit 2026-12-03, "Reliable core")
 - Audit log: appends take a cross-process file lock (`<log>.lock`) and re-read the last record under it, so any number of processes (several `capforge-mcp` servers, the REST server) can share one log and the hash chain stays valid. Previously each process cached the last hash and forked the chain. A corrupt last line now fails closed (`AUDIT_CORRUPT`) instead of silently starting a new chain. The lock coordinates cooperating local processes; it is not a security boundary.
 - REST `POST /api/targets/:id/package`: parallel requests no longer 500 (`EEXIST`). Version allocation, compile and install run under a registry build lock; build directories are unique and removed afterwards. Registry index writes are atomic (temp file + rename), installs stage then rename, and index updates are locked. "Latest" now means the highest semantic version (was: last installed).

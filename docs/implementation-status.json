@@ -217,7 +217,7 @@
     },
     {
       "area": "Security",
-      "feature": "Process sandbox: no shell, minimal env, scratch cwd, timeout, output cap, prlimit",
+      "feature": "Process hygiene (inside the OS sandbox): no shell, minimal env, scratch cwd, timeout, output cap, prlimit",
       "status": "Tested",
       "where": "packages/engine/src/sandbox.ts"
     },
@@ -235,9 +235,39 @@
     },
     {
       "area": "Security",
-      "feature": "Container / namespace isolation, network egress control",
+      "feature": "OS sandbox (bubblewrap) for every target process on Linux x86_64: minimal read-only filesystem, no network, pid/ipc/uts/user/mount namespaces, cap-drop, seccomp denylist, in-sandbox prlimit incl. process cap; fail closed (SANDBOX_UNAVAILABLE / SANDBOX_FAILED); escape corpus",
+      "status": "Tested",
+      "where": "packages/engine/src/sandbox/, tests/sandbox/, docs/adr/0013-os-sandbox-bubblewrap.md"
+    },
+    {
+      "area": "Security",
+      "feature": "OS sandbox on Linux aarch64 (Raspberry Pi 64-bit): seccomp table checked against kernel headers only, never run on ARM hardware",
+      "status": "Implemented",
+      "where": "packages/engine/src/sandbox/seccomp.ts"
+    },
+    {
+      "area": "Security",
+      "feature": "OS sandbox on macOS, Windows, 32-bit ARM (calls are refused unless CAPFORGE_SANDBOX=off)",
       "status": "Planned",
-      "where": "docs/adr/0007-sandbox-strategy.md, docs/research/phase1/phase1-roadmap.md"
+      "where": "docs/adr/0013-os-sandbox-bubblewrap.md"
+    },
+    {
+      "area": "Security",
+      "feature": "Per-call sandbox report in audit records (provider, isolated, network, seccomp, mounts)",
+      "status": "Tested",
+      "where": "packages/engine/src/harness.ts, packages/capability-spec/src/index.ts"
+    },
+    {
+      "area": "Security",
+      "feature": "Network egress allowlist for the network permission class (currently shares the host network)",
+      "status": "Planned",
+      "where": "docs/adr/0013-os-sandbox-bubblewrap.md"
+    },
+    {
+      "area": "Security",
+      "feature": "Additional isolation providers (nsjail cgroup limits, gVisor, Landlock fallback, seccomp allowlist)",
+      "status": "Planned",
+      "where": "docs/adr/0013-os-sandbox-bubblewrap.md"
     },
     {
       "area": "Security",

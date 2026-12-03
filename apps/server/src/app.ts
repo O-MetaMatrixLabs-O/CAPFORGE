@@ -24,6 +24,7 @@ import {
   newId,
   Policy,
   readAuditLog,
+  sandboxStatus,
   stateHome,
   verifyAuditChain,
 } from "@capforge/engine";
@@ -114,7 +115,15 @@ export async function buildApp(config: ServerConfig): Promise<FastifyInstance> {
     return reply.status(500).send({ error: { code: "INTERNAL", message: "internal error" } });
   });
 
-  app.get("/api/health", async () => ({ status: "ok", service: "capforge-server", version: "0.1.0" }));
+  app.get("/api/health", async () => {
+    const sb = sandboxStatus();
+    return {
+      status: "ok",
+      service: "capforge-server",
+      version: "0.1.0",
+      sandbox: { mode: sb.mode, available: sb.available },
+    };
+  });
 
   app.get("/api/status", async () => JSON.parse(await readFile(STATUS_FILE, "utf8")) as unknown);
 
