@@ -10,6 +10,7 @@ import type { ValidateFunction } from "ajv";
 import { Ajv2020 } from "ajv/dist/2020.js";
 import type { AuditSink } from "./audit.ts";
 import { type ExecutionProvider, processExecutionProvider } from "./interfaces.ts";
+import { assertSafeJqFilter } from "./jq-filter.ts";
 import type { Policy } from "./policy.ts";
 import { assertAllowedSqlClass, classifySql } from "./sql-classify.ts";
 import { CapforgeError, canonicalJson, sha256, sha256File } from "./util.ts";
@@ -280,6 +281,11 @@ export class Harness {
       next[guards.workspacePath.input] = resolveWorkspaceFile(this.workspaceDir, raw, {
         mustExist: guards.workspacePath.mustExist,
       });
+    }
+    if (guards.jqFilter) {
+      const raw = next[guards.jqFilter.input];
+      if (typeof raw !== "string") throw new CapforgeError("INVALID_INPUT", "jq filter must be a string");
+      assertSafeJqFilter(raw);
     }
     if (guards.sql) {
       const raw = next[guards.sql.input];

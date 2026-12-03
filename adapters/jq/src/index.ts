@@ -83,7 +83,7 @@ export const jqProfile: AdapterProfile = AdapterProfile.parse({
       id: "jq.eval",
       title: "Evaluate a jq filter",
       description:
-        "Run a jq filter over a JSON input value and return every result. Pure computation: input is supplied via stdin, no host files are read, environment is minimal.",
+        "Run a jq filter over a JSON input value and return every result. Input is supplied via stdin and the environment is minimal. Module and file builtins (`import`, `include`, `modulemeta`, `get_search_list`, `input_filename`) are rejected by the harness, so filters cannot load host files through jq's module system.",
       permissions: ["read"],
       sideEffects: [],
       requiresApproval: false,
@@ -119,9 +119,14 @@ export const jqProfile: AdapterProfile = AdapterProfile.parse({
         stdin: { mode: "json", from: "input" },
         result: { mode: "json-lines" },
         limits,
+        guards: { jqFilter: { input: "filter" } },
       },
       failureModes: [
         ...commonFailures,
+        {
+          code: "FILTER_DENIED",
+          description: "The filter uses a blocked module or file construct (import, include, ...).",
+        },
         { code: "OUTPUT_PARSE_ERROR", description: "stdout was not valid JSON lines." },
       ],
     },
@@ -201,9 +206,14 @@ export const jqProfile: AdapterProfile = AdapterProfile.parse({
         result: { mode: "json-lines" },
         sink: { kind: "artifact-file", nameFrom: "artifactName" },
         limits,
+        guards: { jqFilter: { input: "filter" } },
       },
       failureModes: [
         ...commonFailures,
+        {
+          code: "FILTER_DENIED",
+          description: "The filter uses a blocked module or file construct (import, include, ...).",
+        },
         { code: "ARTIFACT_EXISTS", description: "An artifact with that name already exists; nothing is overwritten." },
         { code: "SINK_UNAVAILABLE", description: "No artifact directory configured for this harness." },
       ],
@@ -211,7 +221,7 @@ export const jqProfile: AdapterProfile = AdapterProfile.parse({
   ],
   excludedOptions: {
     "--from-file": "reads a filter from a host file path (filesystem isolation)",
-    "-L": "adds a host module search directory (filesystem isolation)",
+    "-L": "adds a host module search directory (filesystem isolation); import/include in filters are also rejected by the filter guard",
     "--slurpfile": "reads host files (filesystem isolation)",
     "--rawfile": "reads host files (filesystem isolation)",
     "--color-output": "terminal formatting; irrelevant to structured output",
@@ -332,7 +342,8 @@ export const jqProfile: AdapterProfile = AdapterProfile.parse({
     "Inspection covers --version and --help only; the jq language itself (builtins, modules) is exposed through the filter string, not mapped per builtin.",
     "Numbers are re-parsed by JavaScript: integers beyond 2^53 and high-precision decimals may lose precision.",
     "Raw (-r) output, streaming (--stream, --seq) and file-based inputs are not exposed.",
-    "Sandbox v0.1 is process-level (no shell, minimal env, scratch cwd, timeouts, prlimit). It does not block network or filesystem reads; jq has no network or exec builtins, and file-reading options are excluded.",
+    "Sandbox v0.1 is process-level (no shell, minimal env, scratch cwd, timeouts, prlimit). It does not block network or filesystem reads. jq has no network or exec builtins and file-reading options are excluded; jq's module system (import, include, modulemeta, get_search_list) and input_filename are blocked by a harness guard that scans the filter outside string literals. The guard is a stopgap, not isolation: real filesystem isolation (ADR-0007) is Planned.",
+    'Because of that guard, filters that use the words import, include, modulemeta, get_search_list or input_filename outside strings are rejected, including as field names (use .["import"] or {"import": 1}).',
     "The jq.eval_to_artifact write is performed by the CAPFORGE harness sink, not by jq.",
   ],
 });

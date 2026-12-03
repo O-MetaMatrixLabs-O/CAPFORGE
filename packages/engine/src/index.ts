@@ -5,6 +5,7 @@ export * from "./harness.ts";
 export * from "./inspect.ts";
 export * from "./intake.ts";
 export * from "./interfaces.ts";
+export * from "./jq-filter.ts";
 export * from "./policy.ts";
 export * from "./sandbox.ts";
 export * from "./sql-classify.ts";

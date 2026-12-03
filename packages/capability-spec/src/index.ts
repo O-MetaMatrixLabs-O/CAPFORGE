@@ -168,8 +168,8 @@ export const CliExecution = z.object({
   limits: ResourceLimits,
   /**
    * Runtime guards evaluated by the harness before spawn. Enforcement is in the engine, not just
-   * permission labels: workspace paths are resolved inside an allow-listed directory, and SQL is
-   * classified (fail-closed) against allowed permission classes.
+   * permission labels: workspace paths are resolved inside an allow-listed directory, SQL is
+   * classified (fail-closed) against allowed permission classes, and jq filters may not use modules.
    */
   guards: z
     .object({
@@ -186,6 +186,8 @@ export const CliExecution = z.object({
           allowedClasses: z.array(PermissionClass).min(1),
         })
         .optional(),
+      /** jq filter guard: rejects module/search-path/file-name constructs (`import`, `include`, ...). */
+      jqFilter: z.object({ input: InputName }).optional(),
     })
     .optional(),
 });
