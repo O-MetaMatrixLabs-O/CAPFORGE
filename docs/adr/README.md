@@ -18,3 +18,4 @@ records are marked and linked. New ADRs start from [template.md](template.md).
 | [0011](0011-no-build-step-type-stripping.md) | Run TypeScript sources directly via Node type stripping | Accepted |
 | [0012](0012-sql-statement-classification.md) | Fail-closed SQL statement classification for sqlite3 | Accepted |
 | [0013](0013-os-sandbox-bubblewrap.md) | OS sandbox for every target process: bubblewrap first, fail closed | Accepted |
+| [0014](0014-windows-sandbox-research.md) | Windows: no OS sandbox yet; research notes (AppContainer, Job Objects, Windows Sandbox, WSL2) | Proposed (research only) |

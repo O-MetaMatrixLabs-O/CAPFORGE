@@ -1,13 +1,19 @@
 import { existsSync } from "node:fs";
+import { execPath } from "node:process";
 import { describe, expect, it } from "vitest";
 import { runSandboxed } from "./sandbox.ts";
 
 const limits = { timeoutMs: 5_000, maxOutputBytes: 64 * 1024 };
+const posix = process.platform !== "win32";
 const hasPrlimit = existsSync("/usr/bin/prlimit") || existsSync("/bin/prlimit");
 
 describe("sandbox runner", () => {
   it("passes arguments literally (no shell interpretation)", async () => {
-    const r = await runSandboxed({ executable: "/bin/echo", args: ["$(id)", "; rm -rf /", "`whoami`"], limits });
+    const r = await runSandboxed({
+      executable: execPath,
+      args: ["-p", "process.argv.slice(1).join(' ')", "$(id)", "; rm -rf /", "`whoami`"],
+      limits,
+    });
     expect(r.stdout.trim()).toBe("$(id) ; rm -rf / `whoami`");
   });
 
@@ -15,7 +21,15 @@ describe("sandbox runner", () => {
     await expect(runSandboxed({ executable: "echo", args: [], limits })).rejects.toThrow(/absolute/);
   });
 
-  it("uses a minimal environment without inherited secrets", async () => {
+  it("does not pass inherited secrets to the child", async () => {
+    process.env.CAPFORGE_TEST_SECRET = "s3cr3t";
+    const r = await runSandboxed({ executable: execPath, args: ["-p", "JSON.stringify(process.env)"], limits });
+    delete process.env.CAPFORGE_TEST_SECRET;
+    expect(r.exitCode).toBe(0);
+    expect(r.stdout).not.toContain("s3cr3t");
+  });
+
+  it.skipIf(!posix)("uses exactly the minimal POSIX environment key set", async () => {
     process.env.CAPFORGE_TEST_SECRET = "s3cr3t";
     const r = await runSandboxed({ executable: "/usr/bin/env", args: [], limits });
     delete process.env.CAPFORGE_TEST_SECRET;
@@ -29,20 +43,28 @@ describe("sandbox runner", () => {
   });
 
   it("runs in a fresh scratch directory that is removed afterwards", async () => {
-    const r = await runSandboxed({ executable: "/bin/pwd", args: [], limits });
+    const r = await runSandboxed({ executable: execPath, args: ["-p", "process.cwd()"], limits });
     const cwd = r.stdout.trim();
     expect(cwd).toMatch(/capforge-run-/);
     expect(existsSync(cwd)).toBe(false);
   });
 
   it("kills processes that exceed the timeout", async () => {
-    const r = await runSandboxed({ executable: "/bin/sleep", args: ["10"], limits: { ...limits, timeoutMs: 200 } });
+    const r = await runSandboxed({
+      executable: execPath,
+      args: ["-e", "setTimeout(() => {}, 10000)"],
+      limits: { ...limits, timeoutMs: 200 },
+    });
     expect(r.timedOut).toBe(true);
     expect(r.durationMs).toBeLessThan(5_000);
   });
 
   it("kills processes that exceed the output cap", async () => {
-    const r = await runSandboxed({ executable: "/usr/bin/yes", args: [], limits: { ...limits, maxOutputBytes: 4096 } });
+    const r = await runSandboxed({
+      executable: execPath,
+      args: ["-e", "for (;;) process.stdout.write('y\\n'.repeat(1024))"],
+      limits: { ...limits, maxOutputBytes: 4096 },
+    });
     expect(r.outputLimitExceeded).toBe(true);
   });
 

@@ -14,7 +14,7 @@
  *   checksums.json                sha256 of every other file (signatures: Planned)
  */
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
-import { dirname, join, relative } from "node:path";
+import { dirname, join, relative, sep } from "node:path";
 import {
   CapabilityMap,
   PackageManifest,
@@ -146,7 +146,7 @@ async function walk(dir: string, root = dir): Promise<string[]> {
     if (e.isSymbolicLink())
       throw new CapforgeError("PACKAGE_SYMLINK", `symlinks are not allowed in packages: ${relative(root, p)}`);
     if (e.isDirectory()) out.push(...(await walk(p, root)));
-    else out.push(relative(root, p));
+    else out.push(relative(root, p).split(sep).join("/")); // manifest keys are always forward-slash
   }
   return out;
 }

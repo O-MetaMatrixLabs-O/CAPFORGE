@@ -1,3 +1,4 @@
+import { isAbsolute } from "node:path";
 import { jqProfile } from "@capforge/adapter-jq";
 import { describe, expect, it } from "vitest";
 import { inspectLocalCli, parseHelpOptions } from "./inspect.ts";
@@ -7,7 +8,7 @@ import { synthesizeCapabilityMap } from "./synthesize.ts";
 describe("target intake", () => {
   it("resolves jq on PATH to an absolute, hashed executable", async () => {
     const t = await intakeLocalCli({ kind: "local-cli", command: "jq" });
-    expect(t.executablePath?.startsWith("/")).toBe(true);
+    expect(isAbsolute(t.executablePath ?? "")).toBe(true);
     expect(t.executableSha256).toMatch(/^[a-f0-9]{64}$/);
   });
 
