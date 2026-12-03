@@ -1,34 +1,28 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
+import { PLANNED_MODULES } from "../lib/nav";
+import { NavLinks } from "./_components/nav-links";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "CAPFORGE — Capabilities Forge",
+  title: { default: "CAPFORGE", template: "%s · CAPFORGE" },
   description: "Software capability discovery, harness generation and native MCP integration.",
+  referrer: "no-referrer",
 };
 
-const MODULES: { name: string; status: "Live" | "Planned" }[] = [
-  { name: "Forge Overview", status: "Live" },
-  { name: "Target Discovery", status: "Planned" },
-  { name: "Reverse Engineering Workspace", status: "Planned" },
-  { name: "Harness Generation Workspace", status: "Planned" },
-  { name: "Capability Graph Explorer", status: "Planned" },
-  { name: "MCP Gateway Manager", status: "Planned" },
-  { name: "Capability Registry", status: "Planned" },
-  { name: "Execution Monitor", status: "Planned" },
-  { name: "Security & Permissions Center", status: "Planned" },
-  { name: "Package Management", status: "Planned" },
-  { name: "System Settings", status: "Planned" },
-];
+export const viewport: Viewport = { themeColor: "#0a0e17", colorScheme: "dark" };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en">
       <body>
+        <a className="skip-link" href="#main">
+          Skip to content
+        </a>
         <div className="shell">
-          <aside className="sidebar" aria-label="Modules">
+          <aside className="sidebar">
             <div className="brand">
-              <span className="brand-mark" aria-hidden>
+              <span className="brand-mark" aria-hidden="true">
                 ◆
               </span>
               <div>
@@ -36,21 +30,26 @@ export default function RootLayout({ children }: { children: ReactNode }) {
                 <div className="brand-sub">Capabilities Forge</div>
               </div>
             </div>
-            <nav>
-              {MODULES.map((m) => (
-                <div
-                  key={m.name}
-                  className={`nav-item ${m.status === "Live" ? "live" : "planned"}`}
-                  aria-disabled={m.status !== "Live"}
-                >
-                  <span>{m.name}</span>
-                  <span className={`badge ${m.status === "Live" ? "badge-live" : "badge-planned"}`}>{m.status}</span>
-                </div>
-              ))}
+            <nav aria-label="Main">
+              <NavLinks />
             </nav>
-            <p className="sidebar-note">Planned modules are not navigable until they have a working backend.</p>
+            <details className="planned">
+              <summary>Planned modules ({PLANNED_MODULES.length})</summary>
+              <ul>
+                {PLANNED_MODULES.map((m) => (
+                  <li key={m}>{m}</li>
+                ))}
+              </ul>
+              <p className="small">Not built yet, so not clickable. See Status.</p>
+            </details>
+            <p className="sidebar-note small">
+              Read-only view of this machine. It cannot run tools or approve anything; use the <code>capforge</code>{" "}
+              command for that.
+            </p>
           </aside>
-          <main className="main">{children}</main>
+          <main id="main" className="main" tabIndex={-1}>
+            {children}
+          </main>
         </div>
       </body>
     </html>

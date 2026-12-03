@@ -28,11 +28,22 @@ API and MCP tests forge a real jq package once per file (`tests/helpers/jq.ts`) 
 | CLI end to end (real jq, sqlite3) | `tests/integration/cli-e2e.test.ts` | `forge` validates against the real binaries and is idempotent, `mcp-config` output launches a working server for a real MCP client, a moved registry still works, `demo` passes 10/10 twice |
 | Windows semantics (simulated on any OS) | `packages/engine/src/windows-compat.test.ts` | `.exe` lookup, reserved device names, trailing dots, SystemRoot-based environment; the real Windows run is the CI job |
 | Docs | `tests/docs-sync.test.ts` | Generated status matrix and JSON Schemas are current |
+| API (dashboard) | `apps/server/src/dashboard-api.test.ts` | The merged REST+MCP audit view (empty, merged newest first, limit, tampered chain located by file, unreadable file reported not hidden), `/api/environment`, package detail with `?version=` and integrity, 404s, a corrupt log through `/api/audit` |
+| Unit (dashboard data mapping) | `apps/forge/lib/lib.test.ts` | Permission tones and the unknown-class fallback, UTC time and duration formatting, POSIX and Windows base names, package summaries (zero validation cases is not a pass), version sorting, search, operation case states, schema rows, outcome / isolation mapping, query-string filters ignore unknown values, the chain verdict (broken and unreadable are always bad, empty is not "verified"), status counts, nav |
+| Unit (design tokens) | `apps/forge/app/design-tokens.test.ts` | WCAG AA contrast (4.5:1) of the text, muted, accent and tone colours on every surface, read from the real CSS |
+| Component (dashboard) | `apps/forge/app/components.test.tsx` | Badges carry a glyph and a text label, empty states show the exact command, error states are alerts that name the API address, a broken chain is announced as an alert, the audit table shows outcome / isolation / reasons and escapes hostile record text |
+| End to end (Playwright, Chromium) | `e2e/*.spec.ts`, `playwright.config.ts`, `e2e/seed.ts` | Real servers (the API from `apps/server` and the production build of `apps/forge`) over four state directories: seeded (a forged jq package and real allowed / refused calls), empty, tampered audit log, and API down. Checks every page's key content, read-only (no non-GET form, only Search / Apply buttons), navigation, search and filters, the package detail (operations, approvals, pin, integrity), the CSP with a fresh nonce per request and the other headers, the favicon, the skip link and focus outline, no console or CSP errors, and no horizontal scroll at 1280, 1024 and 800 px |
 
 Also in CI: `pnpm demo` (end-to-end script), `pnpm forge:build`, `pnpm audit --audit-level high`, SBOM generation.
 
-**Not yet covered (Planned):** dashboard E2E (Playwright), MCP conformance against multiple protocol versions, fuzzing of
+**Dashboard end to end:** `pnpm forge:build && pnpm test:e2e` (first run: `npx playwright install chromium`). The suite starts its own servers on 127.0.0.1 ports 4511-4513, 3511-3514 and 4599 (nothing listens on it, on purpose) and keeps state under the OS temp directory (`CAPFORGE_E2E_DIR` to move it). It runs on Linux in CI (job `forge`) with `CAPFORGE_SANDBOX=off`, so the seeded calls show "not isolated" there; locally with bubblewrap they show "isolated · bwrap". It tests rendering and safety headers, not the sandbox. Screenshots: `CAPFORGE_SCREENSHOTS=<dir> npx playwright test --project=screenshots`. **Not run in a browser on Windows or macOS** (the Windows job runs lint, typecheck and the unit and component tests only); no screen reader, zoom or colour-blindness testing has been done beyond the contrast test and the glyph-plus-text rule.
+
+**Not yet covered (Planned):** browser tests on Windows and macOS, MCP conformance against multiple protocol versions, fuzzing of
 argv/schema boundaries, mutation testing, performance baselines, a macOS runner, Node 22 on Windows, any Windows isolation test (there is no Windows sandbox).
+
+## Dashboard branch run (2026-12-03, `feat/forge-dashboard`, Node 24.22.1, Linux x64, bubblewrap on)
+
+`pnpm lint`, `pnpm typecheck`, `pnpm test:coverage` (33 files, 475 tests, 0 skipped; 46 of them are dashboard unit and component tests) and `pnpm forge:build` passed, and the 22 Playwright tests passed in Chromium (Chrome Headless Shell 159) both with the sandbox on and with `CAPFORGE_SANDBOX=off` (what CI uses). Coverage (measured, not enforced): statements 86.8%, branches 76.4%, functions 88.6%, lines 89.9%. Not run: Windows or macOS browsers.
 
 ## Last local run (2026-12-03, Node 24.22.1, jq 1.7, sqlite3 3.46.1 and again with sqlite3 3.54.1)
 

@@ -23,13 +23,13 @@ import {
   type LoadedPackage,
   newId,
   Policy,
-  readAuditLog,
   sandboxStatus,
   stateHome,
-  verifyAuditChain,
 } from "@capforge/engine";
 import { FileRegistry } from "@capforge/registry";
 import Fastify, { type FastifyInstance } from "fastify";
+import { buildAuditView } from "./audit-view.ts";
+import { environmentView } from "./environment.ts";
 
 export interface ServerConfig {
   home: string;
@@ -53,7 +53,9 @@ const STATUS_FILE = resolve(import.meta.dirname, "../../../docs/implementation-s
 
 export function configFromEnv(): ServerConfig {
   return {
-    home: stateHome("server"),
+    // The same state directory as the `capforge` CLI (~/.capforge/cli), so what `capforge forge` installs and what
+    // `capforge serve` audits is what the dashboard shows. CAPFORGE_HOME overrides both.
+    home: stateHome("cli"),
     restAllowedPermissions: (process.env.CAPFORGE_REST_ALLOW ?? "read")
       .split(",")
       .map((p) => PermissionClass.parse(p.trim())),
@@ -121,9 +123,12 @@ export async function buildApp(config: ServerConfig): Promise<FastifyInstance> {
       status: "ok",
       service: "capforge-server",
       version: "0.1.0",
-      sandbox: { mode: sb.mode, available: sb.available },
+      sandbox: { mode: sb.mode, available: sb.available, detail: sb.detail },
+      platform: process.platform,
     };
   });
+
+  app.get("/api/environment", async () => environmentView(config.home));
 
   app.get("/api/status", async () => JSON.parse(await readFile(STATUS_FILE, "utf8")) as unknown);
 
@@ -218,9 +223,22 @@ export async function buildApp(config: ServerConfig): Promise<FastifyInstance> {
 
   app.get("/api/packages", async () => registry.list());
 
-  app.get<{ Params: { name: string } }>("/api/packages/:name", async (req) => {
-    const pkg = await registry.get(req.params.name);
-    return { manifest: pkg.manifest, capabilityMap: pkg.map, validation: pkg.report };
+  app.get<{ Params: { name: string }; Querystring: { version?: string } }>("/api/packages/:name", async (req) => {
+    const pkg = await registry.get(req.params.name, req.query.version);
+    const entries = (await registry.list()).filter((e) => e.name === req.params.name);
+    const sums = JSON.parse(await readFile(join(pkg.dir, "checksums.json"), "utf8")) as {
+      algorithm: string;
+      files: Record<string, string>;
+    };
+    return {
+      manifest: pkg.manifest,
+      capabilityMap: pkg.map,
+      validation: pkg.report,
+      // The package was integrity-checked by the registry on load (every file listed, digests match).
+      integrity: { algorithm: sums.algorithm, verified: true, files: sums.files },
+      location: pkg.dir,
+      versions: entries.map((e) => ({ version: e.version, installedAt: e.installedAt })),
+    };
   });
 
   /**
@@ -278,9 +296,8 @@ export async function buildApp(config: ServerConfig): Promise<FastifyInstance> {
   );
 
   app.get<{ Querystring: { limit?: string } }>("/api/audit", async (req) => {
-    const records = await readAuditLog(auditPath).catch(() => []);
     const limit = Math.min(Math.max(Number(req.query.limit ?? 50) || 50, 1), 500);
-    return { total: records.length, chain: verifyAuditChain(records), records: records.slice(-limit).reverse() };
+    return buildAuditView(join(config.home, "audit"), limit);
   });
 
   /**

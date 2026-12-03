@@ -2,6 +2,30 @@
 
 Newest first. Each entry: what was done, why, alternatives rejected, what failed and how it was resolved, what is incomplete, next.
 
+## 2026-12-03 — Clean, easy-to-use dashboard (read-only), with browser tests
+
+**Implemented** (branch `feat/forge-dashboard`, based on `main` after PR #8; the owner asked for "a clean and easy to use dashboard")
+- `apps/forge` rebuilt around four real pages: Overview, Packages (+ detail), Activity, Status. Everything is a server component that reads the local API; there is no client JavaScript except the navigation highlight and the error boundary, and the search and filter forms are plain GET forms, so the pages work and can be bookmarked.
+- One stylesheet with colour, spacing and type tokens; AA contrast is a unit test that reads the CSS. Tone is always glyph plus text. Keyboard focus ring, skip link, scrollable tables are focusable, sidebar becomes a top bar under 980 px.
+- Honest by construction: a down API, a missing package, an empty registry or log, a corrupt log and a broken hash chain each have their own message; zero validation cases is not shown as a pass; an empty log does not get a green "verified" banner. The eight modules without a backend are collapsed under "Planned" and are not links. No button runs or approves anything.
+- Server additions the pages needed: `/api/environment`, package detail with integrity and versions, and `/api/audit` merging the REST and MCP logs with a verdict per file. The audit endpoint used to swallow read errors (`.catch(() => [])`), which would have shown a corrupt log as empty; that was a real defect found while designing the chain banner.
+- CSP with a per-request nonce and `strict-dynamic` from `proxy.ts`, other headers from `next.config.ts`, favicon.
+
+**Decision** — the API server now uses the CLI's state directory (`~/.capforge/cli`) by default. Before, `capforge forge jq` and the dashboard looked at different directories, so the "empty" page would have told users to run a command that did not change what they saw. Cost: packages in the old `~/.capforge/server` need re-forging.
+
+**Rejected** — a component library or Tailwind (no new runtime dependency for four pages); client-side data fetching (would put the API address in the browser and need CORS); showing the demo's isolated audit log in the dashboard (it is deliberately separate; the Activity empty state says so); an "approve" or "run" button (no approval flow exists, and a button that cannot work is worse than none).
+
+**What failed and how it was resolved**
+- The first screenshots were of the loading skeleton: streaming pages need the test to wait for the real content. The e2e helper waits for `[aria-busy]` to go away.
+- The first overview put "Recent activity" in a half-width card; with five table columns the rows wrapped to a hundred pixels tall. It is full width now.
+- With the API down the overview repeated the same error four times; it now shows it once.
+- Biome's accessibility rules reject `tabIndex` on a scrollable div; keyboard access to scrollable tables is the point, so there is one `ScrollRegion` component with one documented suppression.
+- An empty-state hint said the demo creates activity; it does not (it keeps its own log). Fixed before it shipped; the e2e tests now pin the corrected text.
+
+**Incomplete** — running or approving from the UI (needs the approval flow); auth for the API and dashboard (loopback only); real-time updates (reload to refresh); the planned modules; browser tests on Windows and macOS (Chromium on Linux only); no screen-reader or zoom testing.
+
+**Next** — approval flow (so the dashboard can show pending approvals), then the Security Center page on top of the audit data that already exists.
+
 ## 2026-12-03 — One-command experience: `capforge` CLI, two-target demo, first real Windows run
 
 **Implemented** (branch `feat/capforge-cli`, PR #8; Windows prioritised over macOS per the owner)

@@ -12,3 +12,5 @@ coverage/
 var/
 .DS_Store
 apps/forge/next-env.d.ts
+test-results/
+playwright-report/

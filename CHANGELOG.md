@@ -4,6 +4,20 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ## [Unreleased]
 
+### Added (clean, easy-to-use dashboard, 2026-12-03)
+- **Forge dashboard rebuilt** (`apps/forge`), read-only, real data only. Pages: Overview (health, sandbox, packages, recent calls, environment checks), Packages (search, permission-class badges, validation, binary pin), Package detail (operations with schemas, permission class, approval requirement, validation cases pass/fail per operation, checksum and pin details, known limitations, the commands to use it), Activity (REST and MCP audit logs merged, outcome, permission class, sandbox provider and isolated flag, filters, hash-chain verdict per log) and Status (the status matrix plus which dashboard modules are real). The eight modules with no backend are listed collapsed as Planned and are never links.
+- Design system in one stylesheet: colour, spacing and type tokens; text, muted and accent colours checked against WCAG AA in a unit test; visible keyboard focus, skip link, tone never conveyed by colour alone (glyph plus text); layout holds down to 800 px wide (sidebar becomes a top bar below 980 px).
+- Honest states: an unreachable API, a package that is not installed, an empty registry, an empty log, a corrupt log and a broken hash chain each have their own message. Empty states give the exact command to run (`capforge forge jq`, ...). A broken chain or an unreadable log is never shown as "no records".
+- Security: per-request CSP nonce with `strict-dynamic` (no `unsafe-inline` or `unsafe-eval` for scripts in production), `frame-ancestors 'none'`, `nosniff`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, no `X-Powered-By`; favicon; still bound to 127.0.0.1. No UI action executes or approves anything (there is no approval flow yet).
+- API for the dashboard: `GET /api/environment`; `GET /api/packages/:name?version=` returns integrity, location and the version list; `GET /api/audit` merges `rest.jsonl` and `mcp.jsonl`, verifies each file's chain and reports unreadable files. `/api/health` adds `platform` and `sandbox.detail`.
+- Tests: 46 unit and component tests for the dashboard (`apps/forge/lib`, `apps/forge/app`), server tests for the new endpoints and audit view, and 22 Playwright end-to-end tests in Chromium against real servers (seeded, empty, tampered log, API down, layout widths, headers, keyboard). CI's `forge` job installs Chromium and runs them on Linux. `pnpm test:e2e`, `pnpm forge:start`.
+- Screenshots of the real dashboard (README refreshed, 2026-12-03).
+
+### Changed
+- **The API server's default state directory is now the CLI's (`~/.capforge/cli`)**, so packages installed with `capforge forge` and calls made through `capforge serve` show up in the dashboard. It was `~/.capforge/server`. Anything installed there before must be forged again, or run the server with `CAPFORGE_HOME=~/.capforge/server`.
+- `GET /api/audit` no longer hides an unreadable log behind an empty list.
+- Biome: `noDescendingSpecificity` is off for the dashboard stylesheet (the cascade order is deliberate).
+
 ### Added (one-command experience, 2026-12-03, PR #8)
 - **`capforge` CLI** (`apps/cli`, no new dependencies): `doctor`, `forge <jq|sqlite3>`, `serve`, `mcp-config`, `list`, `inspect`, `demo`, with real `--help` for every command. Friendly errors (`capforge: CODE: message` + hints, no stack trace unless `--debug`), documented exit codes 0-5, startup preflight (Node version, sandbox) with actionable messages. Reference: `docs/cli/README.md`.
 - `capforge doctor` diagnoses the Linux sandbox (bubblewrap, `prlimit`, a real self-test, and exact fixes when user namespaces are blocked) and on Windows/macOS says the sandbox is unavailable and how `--no-sandbox` works.
