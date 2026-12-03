@@ -85,6 +85,55 @@
         "type": "string"
       }
     },
+    "sandbox": {
+      "type": "object",
+      "properties": {
+        "provider": {
+          "type": "string"
+        },
+        "isolated": {
+          "type": "boolean"
+        },
+        "network": {
+          "type": "boolean"
+        },
+        "seccomp": {
+          "type": "boolean"
+        },
+        "mounts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "mode": {
+                "type": "string",
+                "enum": [
+                  "ro",
+                  "rw"
+                ]
+              }
+            },
+            "required": [
+              "path",
+              "mode"
+            ]
+          }
+        },
+        "note": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "provider",
+        "isolated",
+        "network",
+        "seccomp",
+        "mounts"
+      ]
+    },
     "outcome": {
       "type": "object",
       "properties": {

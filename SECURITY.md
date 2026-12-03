@@ -22,11 +22,13 @@ today.
 
 ## Security model in one paragraph
 
-CAPFORGE executes third-party software on behalf of AI agents. v0.1 provides a process-level sandbox (no shell, minimal
-environment, scratch directory, timeouts, output and memory limits), deny-by-default capability authorization with
-approval gates, executable hash pinning, package integrity checks and a hash-chained audit log. It does **not** yet
-provide network or filesystem-read isolation, API authentication, or package signatures. Do not expose the API beyond
-loopback and do not point v0.1 at untrusted binaries. Full analysis: [THREAT_MODEL.md](THREAT_MODEL.md).
+CAPFORGE executes third-party software on behalf of AI agents. On Linux every target process runs in a bubblewrap
+OS sandbox (minimal read-only filesystem, no network, separate namespaces, dropped capabilities, seccomp denylist,
+resource and process limits; fail closed, ADR-0013) on top of process hygiene (no shell, minimal environment, scratch
+directory, timeouts, output caps), deny-by-default capability authorization with approval gates, executable hash
+pinning, package integrity checks and a hash-chained audit log. It does **not** provide a VM-grade boundary (the host
+kernel is shared), egress filtering for the `network` class, a sandbox on macOS/Windows, API authentication, or package
+signatures. Do not expose the API beyond loopback, and still review binaries before pointing CAPFORGE at them. Full analysis: [THREAT_MODEL.md](THREAT_MODEL.md).
 
 Dependabot alerts and security updates are enabled. Secret scanning in CI uses a version-and-checksum-pinned
 [gitleaks](https://github.com/gitleaks/gitleaks) binary over the full git history (see

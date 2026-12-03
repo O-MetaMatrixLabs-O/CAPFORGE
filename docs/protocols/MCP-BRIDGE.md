@@ -16,7 +16,7 @@ Implementation: `packages/bridge-mcp` on `@modelcontextprotocol/server` 2.4.0 (s
 
 ## Authorization model (v0.1)
 
-The **operator** decides at launch: `--grant` (operation ids), `--allow` (permission classes), `--approve` (pre-approved ops).
+The **operator** decides at launch: `--grant` (operation ids), `--allow` (permission classes), `--approve` (pre-approved ops). Every tool call runs its target in the OS sandbox (ADR-0013); the startup line on stderr reports `sandbox required: …` or, with `--no-sandbox` / `CAPFORGE_SANDBOX=off`, a WARNING. A call that cannot be sandboxed returns `SANDBOX_UNAVAILABLE` / `SANDBOX_FAILED` as a tool error.
 Ungranted operations are not registered (invisible and uncallable). Operations that policy allows but that could never succeed as configured are not registered either: approval-gated operations that are not pre-approved (`--approve`) and operations that need `--workspace` when none is set. The server instructions and a stderr line list what was left out and why. The handler always calls `Harness.invoke` with
 `approved: false`, so approval-requiring operations run only if pre-approved. Every call that reaches the harness is audited with the configured
 `--principal`. Calls rejected by the MCP SDK's own input-schema validation never reach the harness and are not audited yet (MCP-4).

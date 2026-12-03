@@ -1,6 +1,6 @@
 # 0007. Process-level sandbox now, pluggable isolation providers next
 
-- Status: Accepted
+- Status: Accepted; the "Next (Planned, M3)" section is superseded by [ADR-0013](0013-os-sandbox-bubblewrap.md) (2026-12-03)
 - Date: 2026-11-26
 
 ## Context
@@ -19,7 +19,9 @@ every target host (including the development box) and add heavy dependencies for
 Network egress blocking, filesystem read isolation, syscall filtering, UID separation. A target that is itself malicious
 can read files readable by the CAPFORGE user and use the network.
 
-## Next (Planned, M3)
+## Next (Planned, M3) — superseded
+Implemented on 2026-12-03 as the bubblewrap provider; see ADR-0013. Original text:
+
 An `ExecutionProvider` interface with implementations: `process` (current), `bubblewrap`/user namespaces (Linux, no
 daemon, Pi-friendly, `--unshare-net`, read-only binds), `docker`/`podman` (rootless, `--network none`, read-only rootfs,
 seccomp default). Policy chooses the provider per permission class (e.g. `network`/untrusted targets require a container).

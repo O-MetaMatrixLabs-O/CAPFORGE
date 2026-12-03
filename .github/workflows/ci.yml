@@ -35,10 +35,32 @@ jobs:
           command -v sqlite3 || (sudo apt-get update && sudo apt-get install -y sqlite3)
           echo "jq: $(jq --version)"
           echo "sqlite3: $(sqlite3 -version)"
+      - name: Install bubblewrap and allow unprivileged user namespaces (OS sandbox, ADR-0013)
+        # Ubuntu 24.04 restricts unprivileged user namespaces through AppArmor
+        # (kernel.apparmor_restrict_unprivileged_userns=1), which stops bwrap from creating its sandbox. We relax that
+        # one sysctl on this throwaway runner so the sandbox and its escape tests really run. This is a CI-only
+        # change; docs/development/DEVELOPMENT.md explains the same choice (or an AppArmor profile) for hosts.
+        run: |
+          set -euo pipefail
+          command -v bwrap || (sudo apt-get update && sudo apt-get install -y bubblewrap)
+          if [ -e /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]; then
+            echo "apparmor_restrict_unprivileged_userns was $(cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns)"
+            sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          fi
+          echo "bwrap: $(bwrap --version)"
+          echo "kernel: $(uname -r)"
+      - name: Sandbox self-check (must create namespaces; fails the job otherwise)
+        run: |
+          set -euo pipefail
+          bwrap --unshare-all --unshare-user --die-with-parent --ro-bind / / --proc /proc --dev /dev -- /usr/bin/true
+          echo "bubblewrap can create user, mount, pid, net, ipc and uts namespaces on this runner"
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test:coverage
+        env:
+          # The sandbox escape corpus refuses to skip when this is set: a missing sandbox fails CI.
+          CAPFORGE_REQUIRE_SANDBOX_TESTS: "1"
       - name: Coverage summary (informational, no threshold)
         if: matrix.node == 24 && always()
         run: node scripts/coverage-summary.ts >> "$GITHUB_STEP_SUMMARY" || true

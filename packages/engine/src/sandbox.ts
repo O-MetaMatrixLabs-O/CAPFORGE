@@ -1,13 +1,10 @@
 /**
- * Process sandbox (baseline). Implements the controls CAPFORGE can enforce without a container runtime:
- *  - spawn without a shell, argv arrays only
- *  - absolute, pre-resolved executable path
- *  - fresh empty working directory per invocation, removed afterwards
- *  - minimal environment (no inherited secrets), HOME pointed at the scratch directory
- *  - wall-clock timeout with SIGKILL, stdout/stderr byte caps
- *  - optional address-space / CPU limits via prlimit(1) on Linux
- * Network egress and filesystem read isolation are NOT enforced here (see THREAT_MODEL.md, ADR-0007);
- * container/namespace isolation is a Planned execution provider.
+ * Process-level execution (the `process` provider) and the shared spawn helper used by every provider.
+ *
+ * The `process` provider enforces only what a plain child process can: no shell, absolute executable, fresh scratch
+ * cwd, minimal environment, timeout, output caps and prlimit resource limits. It does NOT isolate the filesystem or
+ * the network. It is used only when the operator explicitly disables the OS sandbox (`CAPFORGE_SANDBOX=off`,
+ * `--no-sandbox`); the default is the bubblewrap provider in `./sandbox/bwrap.ts` (ADR-0013).
  */
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
@@ -22,12 +19,35 @@ export interface SandboxLimits {
   cpuSeconds?: number | undefined;
 }
 
+/** A host directory made visible inside the sandbox at the same absolute path. */
+export interface SandboxMount {
+  path: string;
+  writable: boolean;
+}
+
 export interface SandboxRequest {
   /** Absolute path to the executable. Never resolved through a shell. */
   executable: string;
   args: readonly string[];
   stdin?: string | undefined;
   limits: SandboxLimits;
+  /** Directories the target may see (workspace). Nothing else of the host filesystem is visible except its binary and libraries. */
+  mounts?: readonly SandboxMount[] | undefined;
+  /** Allow network access (only for operations with the `network` permission class). Default: no network. */
+  network?: boolean | undefined;
+  /** Extra read-only paths (e.g. data directories a target loads at runtime). Use sparingly. */
+  extraReadOnly?: readonly string[] | undefined;
+}
+
+/** What isolation actually applied to one execution; recorded in the audit log. */
+export interface SandboxReport {
+  provider: string;
+  /** True only when an OS sandbox (namespaces + minimal filesystem) was in force. */
+  isolated: boolean;
+  network: boolean;
+  seccomp: boolean;
+  mounts: { path: string; mode: "ro" | "rw" }[];
+  note?: string;
 }
 
 export interface SandboxResult {
@@ -38,92 +58,156 @@ export interface SandboxResult {
   timedOut: boolean;
   outputLimitExceeded: boolean;
   durationMs: number;
-  /** argv actually executed, including any prlimit wrapper. */
+  /** argv actually executed, including any prlimit / bwrap wrapper. */
   effectiveArgv: string[];
   resourceLimitsApplied: boolean;
+  sandbox: SandboxReport;
 }
 
 const PRLIMIT_CANDIDATES = ["/usr/bin/prlimit", "/bin/prlimit"];
 const SAFE_PATH = "/usr/local/bin:/usr/bin:/bin";
 
-function findPrlimit(): string | undefined {
+export function findPrlimit(): string | undefined {
   if (process.platform !== "linux") return undefined;
   return PRLIMIT_CANDIDATES.find((p) => existsSync(p));
 }
 
+/** prlimit arguments for the request's limits (address space, CPU, open files, no core dumps). */
+export function prlimitArgs(limits: SandboxLimits): string[] {
+  const out: string[] = [];
+  if (limits.maxMemoryBytes) out.push(`--as=${limits.maxMemoryBytes}`);
+  if (limits.cpuSeconds) out.push(`--cpu=${limits.cpuSeconds}`);
+  out.push("--nofile=64", "--core=0");
+  return out;
+}
+
+export interface CapturedRun {
+  exitCode: number | null;
+  signal: NodeJS.Signals | null;
+  stdout: string;
+  stderr: string;
+  timedOut: boolean;
+  outputLimitExceeded: boolean;
+  durationMs: number;
+  /** Text read from extra pipe fds (index 0 = fd 3 …) that were opened for reading. */
+  extraOut: string[];
+}
+
+/**
+ * Spawn without a shell, capture stdout/stderr with caps, enforce the wall-clock timeout with SIGKILL.
+ * `extraFds` adds pipes at fd 3, 4, …: a Buffer is written to the child (then closed); `"read"` is captured.
+ */
+export function spawnCaptured(
+  file: string,
+  args: readonly string[],
+  opts: {
+    cwd: string;
+    env: NodeJS.ProcessEnv;
+    stdin?: string | undefined;
+    timeoutMs: number;
+    maxOutputBytes: number;
+    extraFds?: (Buffer | "read")[];
+  },
+): Promise<CapturedRun> {
+  const started = performance.now();
+  const extra = opts.extraFds ?? [];
+  return new Promise<CapturedRun>((resolve, reject) => {
+    const child = spawn(file, [...args], {
+      cwd: opts.cwd,
+      shell: false,
+      windowsHide: true,
+      env: opts.env,
+      stdio: ["pipe", "pipe", "pipe", ...extra.map(() => "pipe" as const)],
+    });
+    const out: Buffer[] = [];
+    const err: Buffer[] = [];
+    const extraOut: Buffer[][] = extra.map(() => []);
+    let outBytes = 0;
+    let errBytes = 0;
+    let timedOut = false;
+    let outputLimitExceeded = false;
+
+    const timer = setTimeout(() => {
+      timedOut = true;
+      child.kill("SIGKILL");
+    }, opts.timeoutMs);
+
+    const onData = (chunks: Buffer[], isOut: boolean) => (chunk: Buffer) => {
+      if (isOut) outBytes += chunk.length;
+      else errBytes += chunk.length;
+      if ((isOut ? outBytes : errBytes) > opts.maxOutputBytes) {
+        outputLimitExceeded = true;
+        child.kill("SIGKILL");
+        return;
+      }
+      chunks.push(chunk);
+    };
+    child.stdout?.on("data", onData(out, true));
+    child.stderr?.on("data", onData(err, false));
+    extra.forEach((spec, i) => {
+      const stream = child.stdio[3 + i] as NodeJS.ReadWriteStream | null;
+      if (!stream) return;
+      stream.on("error", () => undefined);
+      if (spec === "read") stream.on("data", (c: Buffer) => extraOut[i]?.push(c));
+      else (stream as NodeJS.WritableStream).end(spec);
+    });
+    child.on("error", (e) => {
+      clearTimeout(timer);
+      reject(e);
+    });
+    child.on("close", (exitCode, signal) => {
+      clearTimeout(timer);
+      resolve({
+        exitCode,
+        signal,
+        stdout: Buffer.concat(out).toString("utf8"),
+        stderr: Buffer.concat(err).toString("utf8"),
+        timedOut,
+        outputLimitExceeded,
+        durationMs: Math.round(performance.now() - started),
+        extraOut: extraOut.map((c) => Buffer.concat(c).toString("utf8")),
+      });
+    });
+    child.stdin?.on("error", () => {
+      /* EPIPE when the child exits before reading stdin; the exit status reports the failure. */
+    });
+    child.stdin?.end(opts.stdin ?? "");
+  });
+}
+
+/** The `process` provider: a plain child process. No filesystem or network isolation. */
 export async function runSandboxed(req: SandboxRequest): Promise<SandboxResult> {
   if (!req.executable.startsWith("/")) {
     throw new Error("sandbox: executable must be an absolute path");
   }
   const workdir = await mkdtemp(join(tmpdir(), "capforge-run-"));
   const prlimit = findPrlimit();
-  const limitArgs: string[] = [];
-  if (prlimit) {
-    if (req.limits.maxMemoryBytes) limitArgs.push(`--as=${req.limits.maxMemoryBytes}`);
-    if (req.limits.cpuSeconds) limitArgs.push(`--cpu=${req.limits.cpuSeconds}`);
-    limitArgs.push("--nofile=64", "--core=0");
-  }
+  const limitArgs = prlimit ? prlimitArgs(req.limits) : [];
   const useWrapper = Boolean(prlimit && limitArgs.length > 0);
   const file = useWrapper ? (prlimit as string) : req.executable;
   const args = useWrapper ? [...limitArgs, "--", req.executable, ...req.args] : [...req.args];
-
-  const started = performance.now();
   try {
-    return await new Promise<SandboxResult>((resolve, reject) => {
-      const child = spawn(file, args, {
-        cwd: workdir,
-        shell: false,
-        windowsHide: true,
-        env: { PATH: SAFE_PATH, HOME: workdir, LANG: "C.UTF-8", LC_ALL: "C.UTF-8", TMPDIR: workdir },
-        stdio: ["pipe", "pipe", "pipe"],
-      });
-      const out: Buffer[] = [];
-      const err: Buffer[] = [];
-      let outBytes = 0;
-      let errBytes = 0;
-      let timedOut = false;
-      let outputLimitExceeded = false;
-
-      const timer = setTimeout(() => {
-        timedOut = true;
-        child.kill("SIGKILL");
-      }, req.limits.timeoutMs);
-
-      const onData = (chunks: Buffer[], isOut: boolean) => (chunk: Buffer) => {
-        if (isOut) outBytes += chunk.length;
-        else errBytes += chunk.length;
-        if ((isOut ? outBytes : errBytes) > req.limits.maxOutputBytes) {
-          outputLimitExceeded = true;
-          child.kill("SIGKILL");
-          return;
-        }
-        chunks.push(chunk);
-      };
-      child.stdout.on("data", onData(out, true));
-      child.stderr.on("data", onData(err, false));
-      child.on("error", (e) => {
-        clearTimeout(timer);
-        reject(e);
-      });
-      child.on("close", (exitCode, signal) => {
-        clearTimeout(timer);
-        resolve({
-          exitCode,
-          signal,
-          stdout: Buffer.concat(out).toString("utf8"),
-          stderr: Buffer.concat(err).toString("utf8"),
-          timedOut,
-          outputLimitExceeded,
-          durationMs: Math.round(performance.now() - started),
-          effectiveArgv: [file, ...args],
-          resourceLimitsApplied: useWrapper,
-        });
-      });
-      child.stdin.on("error", () => {
-        /* EPIPE when the child exits before reading stdin; the exit status reports the failure. */
-      });
-      child.stdin.end(req.stdin ?? "");
+    const r = await spawnCaptured(file, args, {
+      cwd: workdir,
+      env: { PATH: SAFE_PATH, HOME: workdir, LANG: "C.UTF-8", LC_ALL: "C.UTF-8", TMPDIR: workdir },
+      stdin: req.stdin,
+      timeoutMs: req.limits.timeoutMs,
+      maxOutputBytes: req.limits.maxOutputBytes,
     });
+    const { extraOut: _unused, ...rest } = r;
+    return {
+      ...rest,
+      effectiveArgv: [file, ...args],
+      resourceLimitsApplied: useWrapper,
+      sandbox: {
+        provider: "process",
+        isolated: false,
+        network: true,
+        seccomp: false,
+        mounts: [],
+        note: "no OS sandbox: the target can read any file and use any network the CAPFORGE user can",
+      },
+    };
   } finally {
     await rm(workdir, { recursive: true, force: true });
   }

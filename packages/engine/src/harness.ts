@@ -9,9 +9,11 @@ import type { AuditRecord, CapabilityMap, CliExecution, Operation } from "@capfo
 import type { ValidateFunction } from "ajv";
 import { Ajv2020 } from "ajv/dist/2020.js";
 import type { AuditSink } from "./audit.ts";
-import { type ExecutionProvider, processExecutionProvider } from "./interfaces.ts";
+import type { ExecutionProvider } from "./interfaces.ts";
 import { assertSafeJqFilter } from "./jq-filter.ts";
 import { needsApproval, type Policy } from "./policy.ts";
+import { defaultExecutionProvider } from "./sandbox/provider.ts";
+import type { SandboxReport, SandboxRequest } from "./sandbox.ts";
 import { assertAllowedSqlClass, classifySql } from "./sql-classify.ts";
 import { CapforgeError, canonicalJson, sha256, sha256File } from "./util.ts";
 import { resolveWorkspaceFile } from "./workspace-path.ts";
@@ -42,6 +44,7 @@ export interface HarnessOptions {
   workspaceDir?: string;
 }
 
+const WRITE_CLASSES = new Set(["write", "schema", "administrative", "destructive"]);
 const ARTIFACT_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 const STDERR_EXCERPT = 2000;
 
@@ -62,7 +65,7 @@ export class Harness {
     this.audit = opts.audit;
     this.artifactDir = opts.artifactDir;
     this.workspaceDir = opts.workspaceDir;
-    this.provider = opts.executionProvider ?? processExecutionProvider;
+    this.provider = opts.executionProvider ?? defaultExecutionProvider();
     for (const op of this.map.operations) {
       this.validators.set(op.id, { input: this.ajv.compile(op.input), output: this.ajv.compile(op.output) });
     }
@@ -114,9 +117,9 @@ export class Harness {
     const fail = async (
       code: string,
       message: string,
-      extra: Partial<AuditRecord["outcome"]> & { argv?: string[]; denied?: boolean } = {},
+      extra: Partial<AuditRecord["outcome"]> & { argv?: string[]; denied?: boolean; sandbox?: SandboxReport } = {},
     ) => {
-      const { argv, denied, ...outcome } = extra;
+      const { argv, denied, sandbox, ...outcome } = extra;
       const rec = await this.audit.append({
         principal: ctx.principal,
         channel: ctx.channel,
@@ -128,6 +131,7 @@ export class Harness {
         inputSha256,
         target,
         ...(argv ? { argv } : {}),
+        ...(sandbox ? { sandbox } : {}),
         outcome: { ok: false, errorCode: code, durationMs: Math.round(performance.now() - started), ...outcome },
       });
       return { ok: false as const, error: { code, message }, auditId: rec.id };
@@ -171,8 +175,37 @@ export class Harness {
     }
 
     const exe = this.map.target.executablePath as string;
-    const res = await this.provider.run({ executable: exe, args: argv, stdin, limits: op.execution.limits });
-    const procOutcome = { exitCode: res.exitCode, timedOut: res.timedOut, argv: [exe, ...redacted] };
+    let res: Awaited<ReturnType<ExecutionProvider["run"]>>;
+    try {
+      res = await this.provider.run({
+        executable: exe,
+        args: argv,
+        stdin,
+        limits: op.execution.limits,
+        ...this.sandboxScope(op),
+      });
+    } catch (e) {
+      if (e instanceof CapforgeError && e.code.startsWith("SANDBOX_")) {
+        return fail(e.code, e.message, {
+          argv: [exe, ...redacted],
+          sandbox: {
+            provider: this.provider.id,
+            isolated: false,
+            network: false,
+            seccomp: false,
+            mounts: [],
+            note: "refused: nothing was executed",
+          },
+        });
+      }
+      throw e;
+    }
+    const procOutcome = {
+      exitCode: res.exitCode,
+      timedOut: res.timedOut,
+      argv: [exe, ...redacted],
+      sandbox: res.sandbox,
+    };
     if (res.timedOut) return fail("TIMEOUT", `process exceeded ${op.execution.limits.timeoutMs} ms`, procOutcome);
     if (res.outputLimitExceeded)
       return fail("OUTPUT_LIMIT", `process output exceeded ${op.execution.limits.maxOutputBytes} bytes`, procOutcome);
@@ -265,6 +298,7 @@ export class Harness {
       inputSha256,
       target,
       argv: [exe, ...redacted],
+      sandbox: res.sandbox,
       outcome: {
         ok: true,
         exitCode: res.exitCode,
@@ -274,6 +308,18 @@ export class Harness {
       },
     });
     return { ok: true, output, auditId: rec.id, durationMs };
+  }
+
+  /**
+   * What the target may see for this operation: the workspace (if the operation uses one) read-only, or read-write
+   * only for write/schema/administrative/destructive operations, which reach this point only after policy and approval
+   * allowed them. Network only for the `network` class.
+   */
+  private sandboxScope(op: Operation): Pick<SandboxRequest, "mounts" | "network"> {
+    const writable = op.permissions.some((p) => WRITE_CLASSES.has(p));
+    const mounts =
+      op.execution.guards?.workspacePath && this.workspaceDir ? [{ path: this.workspaceDir, writable }] : [];
+    return { mounts, network: op.permissions.includes("network") };
   }
 
   /** Refuse to run if the executable no longer matches the hash pinned at intake. */
@@ -318,6 +364,12 @@ export class Harness {
       const classification = await classifySql(raw, {
         databasePath,
         executable: this.map.target.executablePath,
+        // CLI fallback EXPLAIN runs through the same provider, with the workspace read-only.
+        run: (req) =>
+          this.provider.run({
+            ...req,
+            mounts: this.workspaceDir ? [{ path: this.workspaceDir, writable: false }] : [],
+          }),
       });
       assertAllowedSqlClass(classification, guards.sql.allowedClasses);
     }

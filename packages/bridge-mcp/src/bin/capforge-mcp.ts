@@ -3,7 +3,10 @@
  * capforge-mcp — serve a CAPFORGE capability package over MCP stdio.
  *
  *   node packages/bridge-mcp/src/bin/capforge-mcp.ts --package <dir> [--grant a,b|*] [--allow read,write]
- *        [--approve op] [--audit file.jsonl] [--artifacts dir] [--workspace dir] [--principal name]
+ *        [--approve op] [--audit file.jsonl] [--artifacts dir] [--workspace dir] [--principal name] [--no-sandbox]
+ *
+ * Every target process runs inside the bubblewrap OS sandbox (ADR-0013). If it is unavailable, calls fail with
+ * SANDBOX_UNAVAILABLE. `--no-sandbox` / CAPFORGE_SANDBOX=off disables it for development: loud and audited.
  *
  * State defaults to an absolute directory that does not depend on the working directory:
  * $CAPFORGE_HOME, else ~/.capforge/mcp (audit/mcp.jsonl, artifacts/). Several servers may share one audit file:
@@ -15,7 +18,18 @@
 import { resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { PermissionClass } from "@capforge/capability-spec";
-import { Harness, JsonlAuditLog, loadPackage, needsApproval, Policy, stateHome } from "@capforge/engine";
+import {
+  executionProviderFor,
+  Harness,
+  JsonlAuditLog,
+  loadPackage,
+  needsApproval,
+  Policy,
+  type SandboxMode,
+  sandboxModeFromEnv,
+  sandboxStatus,
+  stateHome,
+} from "@capforge/engine";
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
 import { createCapabilityMcpServer, withheldOperations } from "../index.ts";
 
@@ -29,6 +43,7 @@ const { values } = parseArgs({
     artifacts: { type: "string" },
     workspace: { type: "string" },
     principal: { type: "string", default: "mcp:stdio" },
+    "no-sandbox": { type: "boolean", default: false },
   },
   strict: true,
 });
@@ -60,7 +75,10 @@ const policy = new Policy({
   allowedPermissions: list(values.allow).map((p) => PermissionClass.parse(p)),
   preApproved: list(values.approve),
 });
+// The OS sandbox is required by default; `--no-sandbox` (or CAPFORGE_SANDBOX=off) is a loud, audited dev opt-out.
+const sandboxMode: SandboxMode = values["no-sandbox"] ? "off" : sandboxModeFromEnv();
 const harness = new Harness({
+  executionProvider: executionProviderFor(sandboxMode),
   map: pkg.map,
   policy,
   audit: new JsonlAuditLog(auditPath),
@@ -78,4 +96,6 @@ console.error(
         .join(", ") || "no operations offered"
     }) on stdio; audit log: ${auditPath}`,
 );
+const sb = sandboxStatus(sandboxMode);
+console.error(`capforge-mcp: sandbox ${sb.mode}: ${sb.detail}`);
 for (const w of withheldOperations(harness)) console.error(`capforge-mcp: not offering ${w.id}: ${w.reason}`);

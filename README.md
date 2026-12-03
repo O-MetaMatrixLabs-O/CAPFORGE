@@ -13,20 +13,36 @@ harness methodology (inspired by [CLI-Anything](https://github.com/HKUDS/CLI-Any
 The first-milestone vertical slice runs end to end on **jq** (MIT). A second adapter, **sqlite3**, extends the same pipeline with workspace-confined databases and fail-closed SQL classification (read / write / schema / destructive), including grant-and-approval gating for destructive operations:
 
 1. **Intake** — `jq` is resolved to an absolute path and pinned by sha256.
-2. **Inspection** — `--version` and `--help` run in the sandbox; 28 options are parsed into evidence with provenance.
+2. **Inspection** — `--version` and `--help` run in the OS sandbox (bubblewrap on Linux, see below); 28 options are parsed into evidence with provenance.
 3. **Capability map** — an adapter profile proposes operations; only those whose required options were *observed* are offered.
-4. **Harness** — a declarative argv-template runtime executes the real binary (no shell, typed I/O, timeouts, limits).
+4. **Harness** — a declarative argv-template runtime executes the real binary (no shell, typed I/O, timeouts, limits) inside a per-call bubblewrap sandbox.
 5. **Package** — a Capability Package (`manifest.yaml`, schemas, permissions, tests, validation report, checksums).
 6. **Validation** — 15 cases run against real jq; operations become `verified` only if all their cases pass.
 7. **Native MCP** — `capforge-mcp` serves the package's granted operations over stdio with the official MCP SDK v2.
 8. **External client** — a separate MCP client process discovers and invokes `jq.eval`; ungranted write tools are invisible.
-9. **Audit** — every call that reaches the harness appends a hash-chained JSONL record with digests and redacted argv. Calls that the MCP SDK rejects on input-schema validation before the harness runs are **not** audited yet (task MCP-4), and two servers running at the same time must not share one audit file (cross-process chain safety is not implemented).
+9. **Audit** — every call that reaches the harness appends a hash-chained JSONL record with digests and redacted argv. Calls that the MCP SDK rejects on input-schema validation before the harness runs are **not** audited yet (task MCP-4). Several processes may share one audit file (appends are file-locked).
 
 ```bash
 pnpm install
 pnpm demo          # runs steps 1–9 and prints each artifact
 pnpm test          # unit, integration, and external-client MCP tests (jq and sqlite3)
 ```
+
+### OS sandbox (Linux)
+
+Every target process (inspection probes, tool calls, the SQL `EXPLAIN` probe) runs inside a fresh
+[bubblewrap](https://github.com/containers/bubblewrap) sandbox ([ADR-0013](docs/adr/0013-os-sandbox-bubblewrap.md)):
+only the executable and its shared libraries are visible (read-only), no network, private pid/ipc/uts/mount/user
+namespaces, all capabilities dropped, a seccomp denylist, resource limits including a process cap, and the workspace
+mounted only when an operation needs it (read-only unless it is an approved write). If the sandbox cannot be set up the
+call is refused (`SANDBOX_UNAVAILABLE` / `SANDBOX_FAILED`); nothing falls back silently. A permanent escape corpus
+(`tests/sandbox/`) runs in CI.
+
+What it does **not** do: it is not a VM. The host kernel is still the boundary (the seccomp filter is a denylist), the
+process runs as your user id outside its namespace, there are no cgroup memory/IO limits, the `network` permission
+class gets the unfiltered host network, and macOS, Windows and 32-bit ARM have no sandbox at all (calls are refused
+unless you set `CAPFORGE_SANDBOX=off`, a loud and audited development opt-out). Linux aarch64 is implemented but has not
+been run on ARM hardware. Install with `sudo apt install bubblewrap`; see [DEVELOPMENT.md](DEVELOPMENT.md).
 
 Everything else in the mandate is tracked honestly in the [implementation status matrix](docs/IMPLEMENTATION_STATUS.md)
 (also served at `GET /api/status` and shown in the dashboard). Most of the platform is **Planned**.

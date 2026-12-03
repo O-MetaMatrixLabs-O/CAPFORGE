@@ -4,7 +4,9 @@
  * Help parsing is heuristic: each parsed option carries the evidence id of the line it came from.
  */
 import type { AdapterProfile, Evidence, ObservedOption, TargetIdentity } from "@capforge/capability-spec";
-import { runSandboxed } from "./sandbox.ts";
+import type { ExecutionProvider } from "./interfaces.ts";
+import { defaultExecutionProvider } from "./sandbox/provider.ts";
+import type { SandboxRequest } from "./sandbox.ts";
 import { CapforgeError, nowIso, sha256 } from "./util.ts";
 
 export interface InspectionReport {
@@ -79,7 +81,12 @@ export function parseHelpOptions(
   return { options, lineEvidence };
 }
 
-export async function inspectLocalCli(target: TargetIdentity, profile: AdapterProfile): Promise<InspectionReport> {
+export async function inspectLocalCli(
+  target: TargetIdentity,
+  profile: AdapterProfile,
+  provider: ExecutionProvider = defaultExecutionProvider(),
+): Promise<InspectionReport> {
+  const runSandboxed = (req: SandboxRequest) => provider.run(req);
   if (target.kind !== "local-cli" || !target.executablePath) {
     throw new CapforgeError("INSPECT_UNSUPPORTED_TARGET", `inspection not implemented for target kind ${target.kind}`);
   }

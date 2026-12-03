@@ -10,7 +10,7 @@ IDs are stable; convert to GitHub issues when the team grows.
 - ARCH-4 Define `AuthorizationRecord` for analyse-vs-operate consent per target.
 
 ## Systems / Execution (`packages/engine`)
-- SYS-1 `ExecutionProvider` implementations: bubblewrap (no network, read-only binds), rootless Podman/Docker.
+- SYS-1 `ExecutionProvider` implementations: bubblewrap (no network, read-only binds) — done 2026-12-03 (ADR-0013); rootless Podman/Docker, gVisor, nsjail (cgroup limits), Landlock fallback, egress allowlist for the `network` class, run on aarch64 hardware — open.
 - SYS-2 Concurrency limits and per-principal quotas in the harness.
 - SYS-3 Execute from a pinned copy/bind to close the hash→exec TOCTOU window.
 - SYS-4 Stateful sessions (CLI-Anything-style project state) as an execution kind.
@@ -45,7 +45,7 @@ IDs are stable; convert to GitHub issues when the team grows.
 ## Security (`THREAT_MODEL.md`, `docs/security`, CI)
 - SEC-1 Package signing (Sigstore/minisign) and verification on install.
 - SEC-2 Audit head anchoring + rotation.
-- SEC-3 Fuzz argv builder and schema boundaries; egress tests for SYS-1.
+- SEC-3 Fuzz argv builder and schema boundaries. (Egress/escape tests for SYS-1 exist: `tests/sandbox/`.)
 - SEC-4 ~~Enable secret scanning / Dependabot alerts on the repository (owner setting).~~ Dependabot alerts and security updates are on. Native GitHub secret scanning and private vulnerability reporting are unavailable on this private personal repo; CI uses pinned gitleaks, and reports go by direct message to @O-MetaMatrixLabs-O until the repo is public (owner approval required).
 
 ## Technical writing (`docs/`)

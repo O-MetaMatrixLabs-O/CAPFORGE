@@ -2,6 +2,25 @@
 
 Newest first. Each entry: what was done, why, alternatives rejected, what failed and how it was resolved, what is incomplete, next.
 
+## 2026-12-03 — Sandbox milestone: bubblewrap for every target process
+
+**Implemented** (branch `feat/sandbox-bwrap`, ADR-0013)
+- `packages/engine/src/sandbox/`: `bwrap.ts` (plan + run, `--json-status-fd` to know whether the child really started), `elf.ts` (static ELF64 parser: interpreter + transitive `DT_NEEDED` resolved through `/etc/ld.so.conf` and default dirs), `seccomp.ts` (classic BPF generated in-process; x86_64 and aarch64 tables), `provider.ts` (bwrap and unsandboxed providers, `CAPFORGE_SANDBOX`, status for health/startup lines). Harness derives mounts/network per permission class and records the sandbox report in every audit record, including refusals.
+- Escape corpus with teeth: every case except the fork bomb is also run unsandboxed and must succeed there. The jq `import` repro from the audit is re-run with the `jqFilter` guard stripped from the map: it leaks the planted secret without the sandbox and fails with it.
+
+**What failed and how it was resolved**
+- Setting RLIMIT_NPROC before bwrap made namespace creation fail ("Creating new namespace failed"): the limit counted all 141 processes of the box user. Moved `prlimit` inside the sandbox (per-user-namespace counting), cap 32; a bounded test shows spawning stops there and a fork bomb leaves no processes.
+- The jq "environment is minimal" validation case broke: `LD_LIBRARY_PATH` (dropped; the glibc loader finds the bound libs in its default multiarch dirs without `ld.so.cache`) and `PWD` (bwrap always sets it; case now ignores it).
+- bash inside the sandbox warned about the locale; the C.UTF-8 locale directory is bound read-only.
+- First escape-test draft globbed `HOME:/home/*` as one word, which never matches anything, so the teeth check failed honestly; split into separate words.
+
+**Alternatives rejected for now** (see ADR-0013): nsjail (not packaged on Debian stable, needs cgroup delegation for its extra value), gVisor (best kernel-surface story but heavier, not tried rootless), rootless Podman (per-call startup + image management), Landlock-only (no pid/ipc isolation, needs a native helper). All remain pluggable behind `ExecutionProvider`.
+
+**Not done / residual**
+- Shared host kernel; seccomp is a denylist. Same host uid outside the namespace. No cgroup memory/IO accounting. `network` class gets the host network unfiltered. TOCTOU between hash check and bind. `dlopen`ed libraries are not bound (fails, does not escape). `prlimit` is visible inside the sandbox.
+- aarch64 never run on hardware; 32-bit ARM, macOS and Windows have no sandbox (refused unless opted out).
+- CI relaxes `kernel.apparmor_restrict_unprivileged_userns` on the runner; hosts need the same or an AppArmor profile for bwrap.
+
 ## 2026-12-03 — P1 "Reliable core" fixes from the hands-on audit
 
 **Implemented** (branch `fix/p1-reliable-core`, stacked on the P0 branch; tests written first for the race, stale cache and sqlite REST bugs and watched failing before the fixes)

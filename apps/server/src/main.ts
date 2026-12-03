@@ -1,3 +1,4 @@
+import { sandboxStatus } from "@capforge/engine";
 import { buildApp, configFromEnv } from "./app.ts";
 
 const host = process.env.CAPFORGE_HOST ?? "127.0.0.1";
@@ -9,4 +10,6 @@ if (!["127.0.0.1", "::1", "localhost"].includes(host) && process.env.CAPFORGE_AL
   process.exit(2);
 }
 const app = await buildApp(configFromEnv());
+const sb = sandboxStatus();
+console.error(`capforge-server: sandbox ${sb.mode}: ${sb.detail}`);
 await app.listen({ host, port });
