@@ -62,7 +62,7 @@ describe("sandbox runner", () => {
   it("kills processes that exceed the output cap", async () => {
     const r = await runSandboxed({
       executable: execPath,
-      args: ["-e", "for (;;) process.stdout.write('y\\n'.repeat(1024))"],
+      args: ["-e", "setInterval(() => process.stdout.write('y\\n'.repeat(1024)), 1)"],
       limits: { ...limits, maxOutputBytes: 4096 },
     });
     expect(r.outputLimitExceeded).toBe(true);
