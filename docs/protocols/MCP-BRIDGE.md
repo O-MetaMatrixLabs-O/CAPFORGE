@@ -1,0 +1,28 @@
+# MCP bridge (native MCP server)
+
+Implementation: `packages/bridge-mcp` on `@modelcontextprotocol/server` 2.4.0 (spec 2026-07-28 line). Transport: **stdio**.
+
+## Mapping
+
+| Capability Specification | MCP |
+| --- | --- |
+| Visible operation (granted + permission classes allowed) | one tool, `name = operation.id` (e.g. `jq.eval`) |
+| `operation.input` / `operation.output` JSON Schema | `inputSchema` / `outputSchema` (via `fromJsonSchema`) |
+| permissions | `annotations.readOnlyHint` (all `read`), `destructiveHint`, `idempotentHint`, `openWorldHint` (`network`) |
+| status, permissions, approval need | appended to the tool description |
+| successful `InvocationResult` | `structuredContent` + JSON text block; `_meta["capforge/auditId"]` |
+| failed `InvocationResult` | `isError: true`, text `CODE: message`, `_meta["capforge/errorCode"]` |
+| capability map (filtered) / manifest | resources `capforge://capability-map`, `capforge://package/manifest` |
+
+## Authorization model (v0.1)
+
+The **operator** decides at launch: `--grant` (operation ids), `--allow` (permission classes), `--approve` (pre-approved ops).
+Ungranted operations are not registered (invisible and uncallable). The handler always calls `Harness.invoke` with
+`approved: false`, so approval-requiring operations run only if pre-approved. Every call is audited with the configured
+`--principal`.
+
+## Planned
+
+Streamable HTTP with OAuth 2.1 (spec authorization), per-client principals, elicitation-based approval prompts, prompts,
+progress/cancellation, MCP client/broker for external servers with tool-description pinning, conformance tests across
+protocol versions.

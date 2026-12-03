@@ -1,0 +1,41 @@
+{
+ "server": {
+  "name": "rea",
+  "version": "6.10.1"
+ },
+ "capabilities": {
+  "completions": {},
+  "prompts": {
+   "listChanged": true
+  },
+  "tools": {
+   "listChanged": true
+  }
+ },
+ "prompts": [
+  {
+   "name": "investigate_feature",
+   "desc": "Trace a feature through relevant artifact, symbol, and function evidence while distinguishing observations, inferences, and residual unknowns."
+  },
+  {
+   "name": "compare_application_versions",
+   "desc": "Compare two shipped application artifacts through complete inventory and optional static or runtime evidence without equating missing data with unchan"
+  },
+  {
+   "name": "verify_reconstruction",
+   "desc": "Evaluate a finite reconstruction specification against retained Evidence comparisons without broadening pass results into global equivalence claims."
+  },
+  {
+   "name": "trace_crash",
+   "desc": "Correlate a crash symptom with static call and reference evidence plus optional process capture observations."
+  },
+  {
+   "name": "audit_residual_unknowns",
+   "desc": "Review current residual-unknown heads against retained evidence, revision integrity, and declared authority without silently closing unanswered questi"
+  },
+  {
+   "name": "prepare_bounded_process_capture",
+   "desc": "Choose a command, inputs, observations, and stopping conditions for a process capture that answers the behavioral question."
+  }
+ ]
+}

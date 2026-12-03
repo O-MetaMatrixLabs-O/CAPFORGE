@@ -1,0 +1,25 @@
+{
+  "name": "@capforge/forge",
+  "version": "0.1.0",
+  "private": true,
+  "description": "CAPFORGE Forge dashboard (Next.js). Reads live data from the CAPFORGE control-plane API; unbuilt modules are labelled Planned.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "dev": "next dev -p 3000",
+    "build": "next build",
+    "start": "next start -p 3000",
+    "typecheck": "next typegen && tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "next": "16.4.6",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@types/node": "^24.0.0",
+    "typescript": "6.0.3"
+  }
+}

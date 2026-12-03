@@ -1,0 +1,14 @@
+{
+  "name": "@capforge/adapter-jq",
+  "version": "0.1.0",
+  "private": true,
+  "description": "CAPFORGE adapter profile for jq (https://jqlang.github.io/jq, MIT). First-milestone vertical-slice target.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@capforge/capability-spec": "workspace:*"
+  }
+}

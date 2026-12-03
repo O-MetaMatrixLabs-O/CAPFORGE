@@ -1,0 +1,53 @@
+# Threat Model
+
+Version 0.1 (2026-11-26). Method: STRIDE-informed asset/boundary analysis. Scope: the code in this repository at v0.1.
+Re-review at every milestone and whenever a new execution kind, transport or target type is added.
+
+## Assets
+
+Host filesystem and credentials of the CAPFORGE operator · integrity of target executables · capability packages ·
+audit log integrity · agent/LLM context (tool descriptions and results) · availability of the host.
+
+## Trust boundaries
+
+```mermaid
+flowchart LR
+  A["MCP client / agent<br/>(untrusted input, may be prompt-injected)"] -->|stdio JSON-RPC| B["Bridge"]
+  U["Dashboard user / REST caller<br/>(loopback only, unauthenticated)"] -->|HTTP| S["Control API"]
+  B --> H["Harness + Policy"]
+  S --> H
+  H -->|"argv, stdin (sandbox)"| T["Target binary<br/>(untrusted code)"]
+  P["Capability package / adapter profile<br/>(untrusted data unless signed)"] --> H
+  T -->|"stdout/stderr (untrusted data)"| H
+```
+
+## Threats and controls
+
+| # | Threat (mandate §5) | Vector | Implemented controls (v0.1) | Residual risk / planned |
+| --- | --- | --- | --- | --- |
+| T1 | Arbitrary code / command injection | Agent input reaching a shell | No shell anywhere (`spawn(shell:false)`), argv templates, each input = one argv element, `--` before positional input, `--arg` names regex-checked, flag tokens schema-restricted | Target-specific interpreters (e.g. jq language) still evaluate caller programs — acceptable only for targets without exec/IO builtins; profile review required |
+| T2 | Malicious generated harness | Generated code executed on host | Harnesses are declarative data (ADR-0009); one reviewed runtime | Profile generation (M2) must keep the same data-only constraint |
+| T3 | Malicious repositories / binaries | Untrusted target executes during inspection | Probes are fixed (`--version`, `--help`), sandboxed, time/output/memory-limited; API intake restricted to installed adapter profiles | **No network or filesystem-read isolation yet** (ADR-0007); do not point v0.1 at untrusted binaries. Container/bwrap providers in M3 |
+| T4 | Unauthorized filesystem access | File-reading options, path inputs, artifact names | Host-file options excluded by profile; artifact sink: name regex, no `..`, fixed directory, exclusive create, 0600 | Target itself can read user-readable files (T3) |
+| T5 | Network exfiltration | Target or tool uses network | `network` permission class requires approval; jq has no network builtins | No egress enforcement until M3 |
+| T6 | Credential exposure | Env vars inherited; secrets in logs | Minimal env (5 vars); audit stores digests and redacted argv, never raw input/output; log files 0600 | stderr excerpts (≤2 KB) are returned to the caller and may echo input |
+| T7 | Resource exhaustion | Runaway filters, huge output/input | Timeout + SIGKILL, output cap, input cap, prlimit address space/CPU/nofile; Fastify body limit 1 MB | No concurrency limit / rate limiting yet |
+| T8 | Destructive operations | Agent invokes write/destructive ops | Permission classes; deny-by-default grants; write/network/administrative/destructive always need per-call approval or operator pre-approval; ungranted tools are not registered in MCP | In-band human approval (MCP elicitation) Planned |
+| T9 | MCP tool poisoning | Malicious tool descriptions / results influencing the agent | Tool descriptions come from reviewed profiles, not from the target's output; results are structured and schema-validated; output schemas reject extra fields | Broker for third-party MCP servers (Planned) needs description pinning/diffing and allowlists |
+| T10 | Prompt injection via target output | Target output contains instructions | Output returned as data (`structuredContent`); CAPFORGE never feeds output back into its own decisions | Agents must still treat results as untrusted; documented |
+| T11 | Supply chain / dependency confusion | Malicious npm deps or lookalike projects | Few runtime deps; exact pins + lockfile (`--frozen-lockfile`); `pnpm audit` + SBOM in CI; GitHub Actions pinned by commit SHA; workspace packages scoped `@capforge/*` and `private`; REA identity verified against lookalikes | Package signing and provenance attestations Planned (ADR-0008) |
+| T12 | Package tampering | Modified capability package | sha256 for every file, unlisted/missing files and symlinks rejected, manifest↔map pin consistency | No publisher authentication until signatures |
+| T13 | Target binary swap | `jq` replaced after intake | Executable sha256 re-verified before execution | TOCTOU window between hash and exec (mitigated in M3 by executing from a read-only bind/copy) |
+| T14 | Privilege escalation | Unauthenticated API reachable remotely | API binds 127.0.0.1; refuses non-loopback bind unless `CAPFORGE_ALLOW_REMOTE=1`; REST allows `read` class only by default | No authN/authZ for the API yet; any local process can call it |
+| T15 | Audit tampering / repudiation | Editing or deleting log lines | Hash chain (`verifyAuditChain`), every decision audited incl. denials | Chain can be fully rewritten by a writer; anchoring/signing Planned. Calls rejected by the MCP SDK's schema check before our handler are not audited |
+| T16 | Legal / authorization misuse | Analyzing or operating software without rights | Analysis (inspection) is separated from operation (invoke); licenses recorded in manifests | Explicit authorization records per target Planned |
+
+## Assumptions
+
+The CAPFORGE operator account is trusted; the host OS is patched; adapter profiles in this repository are code-reviewed.
+
+## Security testing
+
+Regression tests encode several controls: shell metacharacters (`sandbox.test.ts`, `harness.test.ts`), env minimization,
+timeouts, output caps, memory limits, approval gates, artifact traversal, package tampering, executable pin mismatch,
+audit-chain tampering, ungranted MCP tools. See [TESTING.md](TESTING.md).

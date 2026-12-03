@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "capforge-jq": {
+      "command": "node",
+      "args": [
+        "/ABSOLUTE/PATH/TO/CAPFORGE/packages/bridge-mcp/src/bin/capforge-mcp.ts",
+        "--package",
+        "/ABSOLUTE/PATH/TO/CAPFORGE/.capforge/demo/package",
+        "--audit",
+        "/ABSOLUTE/PATH/TO/CAPFORGE/.capforge/audit/mcp.jsonl"
+      ]
+    }
+  }
+}
