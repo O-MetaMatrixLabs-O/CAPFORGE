@@ -1,5 +1,8 @@
 # workers/ — isolated execution workers (Planned)
 
-v0.1 executes targets in-process via the `process` `ExecutionProvider` (`packages/engine/src/sandbox.ts`, ADR-0007).
-This directory will hold out-of-process workers (bubblewrap / rootless container launchers) that receive a
-`SandboxRequest`, enforce network and filesystem isolation, and return a `SandboxResult`. Nothing here is implemented yet.
+The OS sandbox already lives in the engine: on 64-bit Linux every target process runs in bubblewrap
+(`packages/engine/src/sandbox/`, ADR-0013). The older process-level provider (`packages/engine/src/sandbox.ts`,
+ADR-0007) is still used inside that sandbox, and on its own when the sandbox is off or on Windows/macOS.
+
+This directory is reserved for a future out-of-process worker if the Engine is extracted from the monolith.
+Nothing in this directory is implemented yet.

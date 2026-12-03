@@ -24,6 +24,8 @@ Newest first. Each entry: what was done, why, alternatives rejected, what failed
 
 **Incomplete** — running or approving from the UI (needs the approval flow); auth for the API and dashboard (loopback only); real-time updates (reload to refresh); the planned modules; browser tests on Windows and macOS (Chromium on Linux only); no screen-reader or zoom testing.
 
+**Follow-up (same day, same PR)** — the first dashboard screenshots showed stale copy from the adapter packages: Known limitations still described "Sandbox v0.1" as process-level with "real filesystem isolation (ADR-0007) is Planned", and a refused jq `import` said "because the sandbox does not yet isolate filesystem reads". Both were written before PR #7. The jq and sqlite3 limitation strings and the `FILTER_DENIED` message now describe bubblewrap and keep the guards as defense in depth (and as the only protection when the sandbox is off / on Windows). Already-installed packages keep the old text until they are re-forged.
+
 **Next** — approval flow (so the dashboard can show pending approvals), then the Security Center page on top of the audit data that already exists.
 
 ## 2026-12-03 — One-command experience: `capforge` CLI, two-target demo, first real Windows run

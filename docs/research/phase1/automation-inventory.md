@@ -29,6 +29,6 @@ The Phase I research targets the middle column: turning discovered interface ele
 
 ## Explicitly not automated
 
-- Filesystem isolation and network egress control (Planned; ADR-0007). The current "sandbox" is process limits, not a container or namespace.
+- Filesystem isolation and network egress control: implemented on 64-bit Linux (bubblewrap, ADR-0013, PR #7). Still Planned on Windows and macOS; the development opt-out `--no-sandbox` / `CAPFORGE_SANDBOX=off` runs unisolated and is audited as such.
 - API authentication, package signing, MCP HTTP/OAuth/broker.
 - REA-backed analysis, web/OpenAPI intake, existing-MCP-server intake (see [targets.md](targets.md)).

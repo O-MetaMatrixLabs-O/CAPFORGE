@@ -13,6 +13,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 - Tests: 46 unit and component tests for the dashboard (`apps/forge/lib`, `apps/forge/app`), server tests for the new endpoints and audit view, and 22 Playwright end-to-end tests in Chromium against real servers (seeded, empty, tampered log, API down, layout widths, headers, keyboard). CI's `forge` job installs Chromium and runs them on Linux. `pnpm test:e2e`, `pnpm forge:start`.
 - Screenshots of the real dashboard (README refreshed, 2026-12-03).
 
+### Fixed
+- Stale sandbox wording in user-facing package metadata and jq errors, spotted on the dashboard after PR #7. The jq and sqlite3 **Known limitations** no longer describe a process-level sandbox or call filesystem isolation "Planned (ADR-0007)". They now describe bubblewrap (ADR-0013) on 64-bit Linux, and say the jq filter guard and sqlite3 path guard are defense in depth and the only protection when the sandbox is off or on Windows/macOS. The `FILTER_DENIED` message for a blocked jq `import` (and the other module/file builtins) said "because the sandbox does not yet isolate filesystem reads"; it now says the guard is defense in depth on top of the OS sandbox, and the only protection when the sandbox is off. Packages already installed keep the old text until they are re-forged (`capforge forge jq`, `capforge forge sqlite3`).
+
 ### Changed
 - **The API server's default state directory is now the CLI's (`~/.capforge/cli`)**, so packages installed with `capforge forge` and calls made through `capforge serve` show up in the dashboard. It was `~/.capforge/server`. Anything installed there before must be forged again, or run the server with `CAPFORGE_HOME=~/.capforge/server`.
 - `GET /api/audit` no longer hides an unreadable log behind an empty list.
