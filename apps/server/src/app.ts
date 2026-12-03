@@ -68,14 +68,50 @@ export async function buildApp(config: ServerConfig): Promise<FastifyInstance> {
   const targets = new Map<string, TargetRecord>();
   const harnesses = new Map<string, { version: string; harness: Harness }>();
 
-  app.setErrorHandler((err: Error & { statusCode?: number; validation?: unknown }, _req, reply) => {
+  /** Fastify's own client errors (bad JSON, wrong content type, body too large, ...) mapped to stable codes. */
+  const CLIENT_ERROR_CODES: Record<string, { status: number; code: string }> = {
+    FST_ERR_CTP_INVALID_JSON_BODY: { status: 400, code: "INVALID_JSON" },
+    FST_ERR_CTP_EMPTY_JSON_BODY: { status: 400, code: "INVALID_JSON" },
+    FST_ERR_CTP_INVALID_CONTENT_LENGTH: { status: 400, code: "INVALID_REQUEST" },
+    FST_ERR_CTP_INVALID_MEDIA_TYPE: { status: 415, code: "UNSUPPORTED_MEDIA_TYPE" },
+    FST_ERR_CTP_BODY_TOO_LARGE: { status: 413, code: "BODY_TOO_LARGE" },
+  };
+  const STATUS_CODES: Record<number, string> = {
+    400: "INVALID_REQUEST",
+    404: "NOT_FOUND",
+    405: "METHOD_NOT_ALLOWED",
+    408: "REQUEST_TIMEOUT",
+    413: "BODY_TOO_LARGE",
+    415: "UNSUPPORTED_MEDIA_TYPE",
+  };
+
+  // JSON API: Fastify also parses text/plain into a string by default, which would turn a wrong content type
+  // into a confusing schema error. Removing it makes anything but application/json a clean 415.
+  app.removeContentTypeParser("text/plain");
+
+  app.setNotFoundHandler((req, reply) =>
+    reply
+      .status(404)
+      .send({ error: { code: "NOT_FOUND", message: `no route for ${req.method} ${req.url.split("?")[0]}` } }),
+  );
+
+  app.setErrorHandler((err: Error & { statusCode?: number; code?: string; validation?: unknown }, _req, reply) => {
     if (err instanceof CapforgeError) {
       const status = err.code.endsWith("NOT_FOUND") ? 404 : err.code === "REGISTRY_CONFLICT" ? 409 : 400;
       return reply.status(status).send({ error: { code: err.code, message: err.message } });
     }
     if (err.validation) return reply.status(400).send({ error: { code: "INVALID_REQUEST", message: err.message } });
+    const status = err.statusCode ?? 500;
+    if (status >= 400 && status < 500) {
+      const mapped = (err.code && CLIENT_ERROR_CODES[err.code]) || {
+        status,
+        code: STATUS_CODES[status] ?? "INVALID_REQUEST",
+      };
+      app.log.info({ code: err.code, status: mapped.status }, "client error");
+      return reply.status(mapped.status).send({ error: { code: mapped.code, message: err.message } });
+    }
     app.log.error(err);
-    return reply.status(err.statusCode ?? 500).send({ error: { code: "INTERNAL", message: "internal error" } });
+    return reply.status(500).send({ error: { code: "INTERNAL", message: "internal error" } });
   });
 
   app.get("/api/health", async () => ({ status: "ok", service: "capforge-server", version: "0.1.0" }));
