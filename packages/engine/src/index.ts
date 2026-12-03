@@ -1,5 +1,6 @@
 export * from "./audit.ts";
 export * from "./compiler.ts";
+export * from "./file-lock.ts";
 export * from "./forge.ts";
 export * from "./harness.ts";
 export * from "./inspect.ts";
