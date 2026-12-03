@@ -2,7 +2,7 @@
  * Capability-level authorization. Deny by default:
  *  1. the operation must be explicitly granted to the principal,
  *  2. each of its permission classes must be allowed,
- *  3. operations that require approval (write/network/administrative/destructive, or flagged by the
+ *  3. operations that require approval (write/schema/network/administrative/destructive, or flagged by the
  *     profile) execute only when the caller supplies an explicit approval for that invocation, or the
  *     operator pre-approved the operation id.
  */

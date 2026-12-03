@@ -17,6 +17,9 @@ importers:
       '@capforge/adapter-jq':
         specifier: workspace:*
         version: link:adapters/jq
+      '@capforge/adapter-sqlite3':
+        specifier: workspace:*
+        version: link:adapters/sqlite3
       '@capforge/bridge-mcp':
         specifier: workspace:*
         version: link:packages/bridge-mcp
@@ -43,6 +46,12 @@ importers:
         version: 5.1.2(@types/node@24.19.4)(vite@8.4.0(@types/node@24.19.4)(yaml@2.9.1))
 
   adapters/jq:
+    dependencies:
+      '@capforge/capability-spec':
+        specifier: workspace:*
+        version: link:../../packages/capability-spec
+
+  adapters/sqlite3:
     dependencies:
       '@capforge/capability-spec':
         specifier: workspace:*
@@ -78,6 +87,9 @@ importers:
       '@capforge/adapter-jq':
         specifier: workspace:*
         version: link:../../adapters/jq
+      '@capforge/adapter-sqlite3':
+        specifier: workspace:*
+        version: link:../../adapters/sqlite3
       '@capforge/capability-spec':
         specifier: workspace:*
         version: link:../../packages/capability-spec

@@ -11,12 +11,21 @@ import { z } from "zod";
 export const SPEC_VERSION = "0.1.0" as const;
 
 /** Explicit permission classes (mandate §5). Ordered roughly from least to most risk. */
-export const PermissionClass = z.enum(["read", "write", "execute", "network", "administrative", "destructive"]);
+export const PermissionClass = z.enum([
+  "read",
+  "write",
+  "schema",
+  "execute",
+  "network",
+  "administrative",
+  "destructive",
+]);
 export type PermissionClass = z.infer<typeof PermissionClass>;
 
 /** Permission classes that always require an explicit approval before execution. */
 export const APPROVAL_REQUIRED_CLASSES: readonly PermissionClass[] = [
   "write",
+  "schema",
   "network",
   "administrative",
   "destructive",
@@ -88,6 +97,17 @@ export const ArgvToken = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("flag"), name: InputName, flag: z.string().regex(/^-{1,2}[a-zA-Z0-9-]+$/) }),
   /** Expand an object input {k: v} into repeated `flag k v` triples. */
   z.object({ kind: z.literal("named-args"), name: InputName, flag: z.string().regex(/^-{1,2}[a-zA-Z0-9-]+$/) }),
+  /**
+   * Build one argv element from a template containing exactly one `{}` placeholder, replaced by a
+   * double-quoted SQL identifier derived from the named input (must match `[A-Za-z_][A-Za-z0-9_]*`).
+   */
+  z.object({
+    kind: z.literal("sql-ident"),
+    name: InputName,
+    template: z.string().refine((s) => (s.match(/\{\}/g) ?? []).length === 1, {
+      message: "template must contain exactly one {}",
+    }),
+  }),
 ]);
 export type ArgvToken = z.infer<typeof ArgvToken>;
 
@@ -133,11 +153,41 @@ export const CliExecution = z.object({
       trueCodes: z.array(z.number().int()),
       falseCodes: z.array(z.number().int()),
     }),
+    /**
+     * stdout is a single JSON value (typically a JSON array from `sqlite3 -json`). Empty stdout
+     * becomes `{ results: [] }` or `{ ok: true }` depending on `empty`.
+     */
+    z.object({
+      mode: z.literal("json"),
+      empty: z.enum(["results-empty", "ok"]).default("results-empty"),
+    }),
   ]),
   /** Optional harness-side output sink. Writes only inside the CAPFORGE artifact directory. */
   sink: z.object({ kind: z.literal("artifact-file"), nameFrom: InputName }).optional(),
   successExitCodes: z.array(z.number().int()).default([0]),
   limits: ResourceLimits,
+  /**
+   * Runtime guards evaluated by the harness before spawn. Enforcement is in the engine, not just
+   * permission labels: workspace paths are resolved inside an allow-listed directory, and SQL is
+   * classified (fail-closed) against allowed permission classes.
+   */
+  guards: z
+    .object({
+      workspacePath: z
+        .object({
+          input: InputName,
+          /** When true, the resolved path must already exist (and must not be a symlink). */
+          mustExist: z.boolean().default(true),
+        })
+        .optional(),
+      sql: z
+        .object({
+          input: InputName,
+          allowedClasses: z.array(PermissionClass).min(1),
+        })
+        .optional(),
+    })
+    .optional(),
 });
 export type CliExecution = z.infer<typeof CliExecution>;
 
@@ -238,6 +288,16 @@ export const AdapterProfile = z.object({
   probes: z.object({
     version: z.object({ args: z.array(z.string()), pattern: z.string() }),
     help: z.object({ args: z.array(z.string()) }),
+    /** Extra read-only probes (e.g. sqlite3 `.help`) recorded as evidence with provenance. */
+    additional: z
+      .array(
+        z.object({
+          id: z.string().regex(/^[a-z][a-z0-9-]*$/),
+          args: z.array(z.string()),
+          summary: z.string(),
+        }),
+      )
+      .optional(),
   }),
   operations: z.array(OperationTemplate),
   /** Observed options deliberately not exposed, with the reason. */

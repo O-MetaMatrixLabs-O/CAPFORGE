@@ -10,8 +10,16 @@ import {
 } from "./index.ts";
 
 describe("capability specification", () => {
-  it("defines the six mandated permission classes", () => {
-    expect(PermissionClass.options).toEqual(["read", "write", "execute", "network", "administrative", "destructive"]);
+  it("defines the permission classes, including schema for DDL", () => {
+    expect(PermissionClass.options).toEqual([
+      "read",
+      "write",
+      "schema",
+      "execute",
+      "network",
+      "administrative",
+      "destructive",
+    ]);
   });
 
   it("rejects argv flags that could smuggle shell syntax", () => {

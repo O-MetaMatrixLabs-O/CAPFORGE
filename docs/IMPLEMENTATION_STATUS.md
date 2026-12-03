@@ -2,7 +2,7 @@
 
 <!-- GENERATED from docs/implementation-status.json by scripts/render-docs.ts. Do not edit by hand. -->
 
-Last updated: 2026-11-26. The same data is served live at `GET /api/status` and shown in the Forge dashboard.
+Last updated: 2026-12-02. The same data is served live at `GET /api/status` and shown in the Forge dashboard.
 
 ## Legend
 
@@ -28,12 +28,16 @@ Last updated: 2026-11-26. The same data is served live at `GET /api/status` and 
 | Discovery | Web apps and undocumented APIs | **Planned** | — |
 | Discovery | Existing MCP servers as targets | **Planned** | — |
 | Discovery | Hardware / IoT interfaces | **Deferred** | `ROADMAP.md` |
+| Discovery | Inspection: additional probes (e.g. sqlite3 .help) with evidence + provenance | **Verified** | `packages/engine/src/inspect.ts` |
+| Discovery | Help parser: sqlite3-style single-dash long options (-readonly, -safe, …) | **Tested** | `packages/engine/src/inspect.ts` |
 | Reverse engineering | Pluggable analysis-engine interface (REA as provider) | **Planned** | `engines/README.md` |
 | Reverse engineering | Static/dynamic binary analysis | **Planned** | — |
 | Harness | Declarative argv-template harness runtime (no shell, typed I/O, timeouts) | **Verified** | `packages/engine/src/harness.ts` |
 | Harness | Profile-guided synthesis (operations offered only if options observed) | **Verified** | `packages/engine/src/synthesize.ts` |
 | Harness | Automatic profile generation from help/man/docs (no human-written profile) | **Planned** | — |
 | Harness | Stateful sessions / undo (CLI-Anything style) | **Planned** | — |
+| Harness | sqlite3 adapter (read / write / schema / destructive) against the real CLI | **Verified** | `adapters/sqlite3` |
+| Harness | Fail-closed SQL statement classification (lexer + EXPLAIN opcodes) | **Verified** | `packages/engine/src/sql-classify.ts` |
 | Compiler | Capability Specification v0.1 (Zod + JSON Schema export) | **Tested** | `packages/capability-spec` |
 | Compiler | Capability Package compile + sha256 integrity verification | **Verified** | `packages/engine/src/compiler.ts` |
 | Compiler | Validation against the real target; inferred -> verified promotion | **Verified** | `packages/engine/src/validate.ts` |
@@ -54,6 +58,7 @@ Last updated: 2026-11-26. The same data is served live at `GET /api/status` and 
 | Security | Hash-chained JSONL audit log with redacted argv | **Tested** | `packages/engine/src/audit.ts` |
 | Security | Container / namespace isolation, network egress control | **Planned** | `docs/adr/0007-sandbox-strategy.md` |
 | Security | SBOM generation and dependency audit in CI | **In development** | `.github/workflows/ci.yml` |
+| Security | Workspace path confinement for database file inputs | **Tested** | `packages/engine/src/workspace-path.ts` |
 | Control plane | Fastify API (localhost): targets, packages, invoke, audit, status | **Tested** | `apps/server` |
 | Control plane | API authentication / multi-user | **Planned** | — |
 | Control plane | Database (SQLite/PostgreSQL via Drizzle) | **Deferred** | `docs/adr/0004-persistence.md` |

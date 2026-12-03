@@ -1,5 +1,5 @@
 {
-  "updated": "2026-11-26",
+  "updated": "2026-12-02",
   "legend": {
     "Planned": "Designed or listed; no code.",
     "In research": "Being investigated; no committed design.",
@@ -23,23 +23,60 @@
       "status": "Verified",
       "where": "packages/engine/src/inspect.ts"
     },
-    { "area": "Discovery", "feature": "GitHub/Git repository targets", "status": "Planned", "where": "" },
+    {
+      "area": "Discovery",
+      "feature": "GitHub/Git repository targets",
+      "status": "Planned",
+      "where": ""
+    },
     {
       "area": "Discovery",
       "feature": "APK / PE / ELF / macOS binary targets (via REA integration)",
       "status": "In research",
       "where": "docs/research/REA.md"
     },
-    { "area": "Discovery", "feature": "Web apps and undocumented APIs", "status": "Planned", "where": "" },
-    { "area": "Discovery", "feature": "Existing MCP servers as targets", "status": "Planned", "where": "" },
-    { "area": "Discovery", "feature": "Hardware / IoT interfaces", "status": "Deferred", "where": "ROADMAP.md" },
+    {
+      "area": "Discovery",
+      "feature": "Web apps and undocumented APIs",
+      "status": "Planned",
+      "where": ""
+    },
+    {
+      "area": "Discovery",
+      "feature": "Existing MCP servers as targets",
+      "status": "Planned",
+      "where": ""
+    },
+    {
+      "area": "Discovery",
+      "feature": "Hardware / IoT interfaces",
+      "status": "Deferred",
+      "where": "ROADMAP.md"
+    },
+    {
+      "area": "Discovery",
+      "feature": "Inspection: additional probes (e.g. sqlite3 .help) with evidence + provenance",
+      "status": "Verified",
+      "where": "packages/engine/src/inspect.ts"
+    },
+    {
+      "area": "Discovery",
+      "feature": "Help parser: sqlite3-style single-dash long options (-readonly, -safe, \u2026)",
+      "status": "Tested",
+      "where": "packages/engine/src/inspect.ts"
+    },
     {
       "area": "Reverse engineering",
       "feature": "Pluggable analysis-engine interface (REA as provider)",
       "status": "Planned",
       "where": "engines/README.md"
     },
-    { "area": "Reverse engineering", "feature": "Static/dynamic binary analysis", "status": "Planned", "where": "" },
+    {
+      "area": "Reverse engineering",
+      "feature": "Static/dynamic binary analysis",
+      "status": "Planned",
+      "where": ""
+    },
     {
       "area": "Harness",
       "feature": "Declarative argv-template harness runtime (no shell, typed I/O, timeouts)",
@@ -58,7 +95,24 @@
       "status": "Planned",
       "where": ""
     },
-    { "area": "Harness", "feature": "Stateful sessions / undo (CLI-Anything style)", "status": "Planned", "where": "" },
+    {
+      "area": "Harness",
+      "feature": "Stateful sessions / undo (CLI-Anything style)",
+      "status": "Planned",
+      "where": ""
+    },
+    {
+      "area": "Harness",
+      "feature": "sqlite3 adapter (read / write / schema / destructive) against the real CLI",
+      "status": "Verified",
+      "where": "adapters/sqlite3"
+    },
+    {
+      "area": "Harness",
+      "feature": "Fail-closed SQL statement classification (lexer + EXPLAIN opcodes)",
+      "status": "Verified",
+      "where": "packages/engine/src/sql-classify.ts"
+    },
     {
       "area": "Compiler",
       "feature": "Capability Specification v0.1 (Zod + JSON Schema export)",
@@ -107,10 +161,30 @@
       "status": "Tested",
       "where": "packages/bridge-mcp/src/index.ts"
     },
-    { "area": "MCP", "feature": "Prompts", "status": "Planned", "where": "" },
-    { "area": "MCP", "feature": "Streamable HTTP transport + OAuth authorization", "status": "Planned", "where": "" },
-    { "area": "MCP", "feature": "MCP client / broker for external servers", "status": "Planned", "where": "" },
-    { "area": "MCP", "feature": "In-band approval via elicitation", "status": "Planned", "where": "" },
+    {
+      "area": "MCP",
+      "feature": "Prompts",
+      "status": "Planned",
+      "where": ""
+    },
+    {
+      "area": "MCP",
+      "feature": "Streamable HTTP transport + OAuth authorization",
+      "status": "Planned",
+      "where": ""
+    },
+    {
+      "area": "MCP",
+      "feature": "MCP client / broker for external servers",
+      "status": "Planned",
+      "where": ""
+    },
+    {
+      "area": "MCP",
+      "feature": "In-band approval via elicitation",
+      "status": "Planned",
+      "where": ""
+    },
     {
       "area": "Registry",
       "feature": "Local file registry: install/list/search/get/remove(confirm)",
@@ -160,12 +234,23 @@
       "where": ".github/workflows/ci.yml"
     },
     {
+      "area": "Security",
+      "feature": "Workspace path confinement for database file inputs",
+      "status": "Tested",
+      "where": "packages/engine/src/workspace-path.ts"
+    },
+    {
       "area": "Control plane",
       "feature": "Fastify API (localhost): targets, packages, invoke, audit, status",
       "status": "Tested",
       "where": "apps/server"
     },
-    { "area": "Control plane", "feature": "API authentication / multi-user", "status": "Planned", "where": "" },
+    {
+      "area": "Control plane",
+      "feature": "API authentication / multi-user",
+      "status": "Planned",
+      "where": ""
+    },
     {
       "area": "Control plane",
       "feature": "Database (SQLite/PostgreSQL via Drizzle)",
@@ -184,6 +269,11 @@
       "status": "Planned",
       "where": "apps/forge"
     },
-    { "area": "Integrations", "feature": "EIDOLON adapter", "status": "Planned", "where": "" }
+    {
+      "area": "Integrations",
+      "feature": "EIDOLON adapter",
+      "status": "Planned",
+      "where": ""
+    }
   ]
 }

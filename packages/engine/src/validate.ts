@@ -19,12 +19,32 @@ import { Harness } from "./harness.ts";
 import { Policy } from "./policy.ts";
 import { canonicalJson, nowIso, sha256 } from "./util.ts";
 
-export async function runValidation(map: CapabilityMap, cases: readonly ValidationCase[]): Promise<ValidationReport> {
+export interface ValidationOptions {
+  /** Allow-listed directory for workspace-path guards (sqlite3 databases, etc.). */
+  workspaceDir?: string;
+}
+
+export async function runValidation(
+  map: CapabilityMap,
+  cases: readonly ValidationCase[],
+  opts: ValidationOptions = {},
+): Promise<ValidationReport> {
   const artifactDir = await mkdtemp(join(tmpdir(), "capforge-validate-"));
   try {
-    // Validation never exercises destructive or administrative operations.
-    const policy = new Policy({ grants: "*", allowedPermissions: ["read", "write", "execute"] });
-    const harness = new Harness({ map, policy, audit: new MemoryAuditLog(), artifactDir });
+    // Validation may exercise read/write/schema/execute/destructive (destructive cases in a
+    // profile should assert APPROVAL_REQUIRED, or run only against a throwaway workspace copy).
+    // Administrative operations stay out of the default policy.
+    const policy = new Policy({
+      grants: "*",
+      allowedPermissions: ["read", "write", "execute", "schema", "destructive"],
+    });
+    const harness = new Harness({
+      map,
+      policy,
+      audit: new MemoryAuditLog(),
+      artifactDir,
+      ...(opts.workspaceDir ? { workspaceDir: opts.workspaceDir } : {}),
+    });
     const results: ValidationCaseResult[] = [];
     for (const c of cases) {
       const t0 = performance.now();

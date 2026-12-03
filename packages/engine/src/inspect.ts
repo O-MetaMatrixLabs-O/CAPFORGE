@@ -25,6 +25,9 @@ const PROBE_LIMITS = { timeoutMs: 5_000, maxOutputBytes: 256 * 1024, maxMemoryBy
 const OPTION_LINE =
   /^\s{1,8}(?:(-[A-Za-z0-9])(?:,\s*|\s+(?=--)))?(--[A-Za-z0-9][A-Za-z0-9-]*)?(?:[ =]((?:[a-zA-Z_][\w-]*|<[^>]+>|\[[^\]]+\])(?: (?:[a-zA-Z_][\w-]*|<[^>]+>))*))?\s{2,}(\S.*)$/;
 const SHORT_ONLY_LINE = /^\s{1,8}(-[A-Za-z0-9])(?: ((?:[a-zA-Z_][\w-]*)(?: [a-zA-Z_][\w-]*)*))?\s{2,}(\S.*)$/;
+/** sqlite3-style single-dash long options, e.g. "  -readonly            open the database read-only". */
+const SINGLE_DASH_LONG =
+  /^\s{1,8}(-[A-Za-z][A-Za-z0-9-]{1,})(?: ((?:[A-Za-z][A-Za-z0-9.|_-]*|ARGS\.\.\.)(?: [A-Za-z][A-Za-z0-9.|_-]*)*))?\s{2,}(\S.*)$/;
 
 export function parseHelpOptions(
   helpText: string,
@@ -46,8 +49,15 @@ export function parseHelpOptions(
       [, short, long, argument, description] = m;
     } else {
       const s = SHORT_ONLY_LINE.exec(line);
-      if (!s) return;
-      [, short, argument, description] = s;
+      if (s) {
+        [, short, argument, description] = s;
+      } else {
+        const d = SINGLE_DASH_LONG.exec(line);
+        if (!d) return;
+        // Treat multi-character single-dash flags as "short" so requiresOptions can name them
+        // the way the binary spells them (`-readonly`, not `--readonly`).
+        [, short, argument, description] = d;
+      }
     }
     const evidenceId = `${helpEvidenceId}#L${index + 1}`;
     lineEvidence.push({
@@ -115,6 +125,24 @@ export async function inspectLocalCli(target: TargetIdentity, profile: AdapterPr
   });
   const { options, lineEvidence } = parseHelpOptions(helpText, "ev:help");
   evidence.push(...lineEvidence);
+
+  for (const probe of profile.probes.additional ?? []) {
+    const extra = await runSandboxed({ executable: target.executablePath, args: probe.args, limits: PROBE_LIMITS });
+    const textOut = extra.stdout || extra.stderr;
+    evidence.push({
+      id: `ev:${probe.id}`,
+      kind: textOut.trim() ? "observed" : "inferred",
+      summary: `${probe.summary} (${textOut.length} bytes, exit ${extra.exitCode})`,
+      source: {
+        method: "process-output",
+        argv: [target.executablePath, ...probe.args],
+        stream: extra.stdout ? "stdout" : "stderr",
+        contentSha256: sha256(textOut),
+      },
+      excerpt: textOut.slice(0, 4000),
+      collectedAt: nowIso(),
+    });
+  }
 
   return { target: { ...target, ...(version ? { version } : {}) }, evidence, observedOptions: options, version };
 }

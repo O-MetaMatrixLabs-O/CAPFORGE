@@ -12,10 +12,15 @@ export interface ForgeResult {
   pkg?: LoadedPackage;
 }
 
-export async function forgeLocalCli(
-  profile: AdapterProfile,
-  opts: { outDir?: string; packageVersion?: string } = {},
-): Promise<ForgeResult> {
+export interface ForgeOptions {
+  outDir?: string;
+  packageVersion?: string;
+  workspaceDir?: string;
+  /** Called with the workspace directory before validation (e.g. to seed a scratch database). */
+  prepareWorkspace?: (workspaceDir: string) => Promise<unknown>;
+}
+
+export async function forgeLocalCli(profile: AdapterProfile, opts: ForgeOptions = {}): Promise<ForgeResult> {
   const target = await intakeLocalCli({
     kind: "local-cli",
     command: profile.target.command,
@@ -24,7 +29,8 @@ export async function forgeLocalCli(
   });
   const inspection = await inspectLocalCli(target, profile);
   const inferred = synthesizeCapabilityMap(inspection, profile);
-  const report = await runValidation(inferred, profile.cases);
+  if (opts.workspaceDir && opts.prepareWorkspace) await opts.prepareWorkspace(opts.workspaceDir);
+  const report = await runValidation(inferred, profile.cases, { workspaceDir: opts.workspaceDir });
   const map = applyValidation(inferred, report);
   if (!opts.outDir) return { map, report };
   const pkg = await compilePackage({
