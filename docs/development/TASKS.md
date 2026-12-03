@@ -46,7 +46,7 @@ IDs are stable; convert to GitHub issues when the team grows.
 - SEC-1 Package signing (Sigstore/minisign) and verification on install.
 - SEC-2 Audit head anchoring + rotation.
 - SEC-3 Fuzz argv builder and schema boundaries; egress tests for SYS-1.
-- SEC-4 Enable secret scanning / Dependabot alerts on the repository (owner setting).
+- SEC-4 ~~Enable secret scanning / Dependabot alerts on the repository (owner setting).~~ Dependabot alerts and security updates are on. Native GitHub secret scanning and private vulnerability reporting are unavailable on this private personal repo; CI uses pinned gitleaks, and reports go by direct message to @O-MetaMatrixLabs-O until the repo is public (owner approval required).
 
 ## Technical writing (`docs/`)
 - DOC-1 Keep whitepaper status labels synchronized with `docs/implementation-status.json` at each milestone.

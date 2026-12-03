@@ -1,7 +1,7 @@
 # 0002. License CAPFORGE core under Apache-2.0
 
-- Status: Accepted (owner may revisit before any public release)
-- Date: 2026-11-26
+- Status: Accepted (confirmed by the owner on 2026-12-02)
+- Date: 2026-11-26; owner confirmation 2026-12-02
 
 ## Context
 CAPFORGE is intended as open-core infrastructure (mandate §10) and must not prematurely lock into a proprietary model.
@@ -10,6 +10,11 @@ License review: [docs/research/LICENSING-AND-DEPENDENCIES.md](../research/LICENS
 
 ## Decision
 Apache License 2.0 for the core repository, with a `NOTICE` file.
+
+On 2026-12-02 the owner confirmed Apache-2.0 as the license for CAPFORGE core, after reviewing
+the alternatives (MIT, AGPL / dual licensing, and source-available models). The decision stands;
+publishing the repository remains a separate, owner-approved step.
+
 
 ## Rationale
 - Compatible with every current dependency (MIT, ISC, BSD, Apache-2.0) and with the referenced projects (REA MIT, CLI-Anything Apache-2.0, MCP SDK v2 Apache-2.0).

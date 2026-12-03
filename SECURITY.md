@@ -6,10 +6,19 @@ CAPFORGE is pre-alpha (0.1.x). Only the `main` branch receives fixes.
 
 ## Reporting a vulnerability
 
-Please **do not open a public issue**. Use GitHub's private vulnerability reporting on this repository
-(Security → Report a vulnerability) if enabled; otherwise contact the repository owner (@O-MetaMatrixLabs-O, MetaMatrix Labs LLC) privately. Include affected
-commit, reproduction steps and impact. We aim to acknowledge within 5 business days and to agree a disclosure timeline
-with the reporter.
+Please **do not open a public issue**.
+
+This repository is currently **private**. GitHub's native private vulnerability reporting and secret
+scanning are not available on a private personal repository, so please report vulnerabilities by a
+**direct GitHub message to the owner, [@O-MetaMatrixLabs-O](https://github.com/O-MetaMatrixLabs-O)**.
+Include the affected commit, reproduction steps, and impact.
+
+We aim to acknowledge within 5 business days and to agree a disclosure timeline with the reporter.
+
+No security email is published yet. When the repository is made public (that step requires explicit
+owner approval), GitHub private vulnerability reporting will be enabled and this policy will be
+updated. A dedicated `security@` address may be added later; it is not required to report a issue
+today.
 
 ## Security model in one paragraph
 
@@ -18,6 +27,11 @@ environment, scratch directory, timeouts, output and memory limits), deny-by-def
 approval gates, executable hash pinning, package integrity checks and a hash-chained audit log. It does **not** yet
 provide network or filesystem-read isolation, API authentication, or package signatures. Do not expose the API beyond
 loopback and do not point v0.1 at untrusted binaries. Full analysis: [THREAT_MODEL.md](THREAT_MODEL.md).
+
+Dependabot alerts and security updates are enabled. Secret scanning in CI uses a version-and-checksum-pinned
+[gitleaks](https://github.com/gitleaks/gitleaks) binary over the full git history (see
+`.github/workflows/gitleaks.yml` and `scripts/gitleaks.sh`). A local pre-commit hook is available at
+`scripts/gitleaks-pre-commit.sh`.
 
 ## Scope
 

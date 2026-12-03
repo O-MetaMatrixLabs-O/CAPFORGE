@@ -86,3 +86,15 @@ VACUUM INTO; CREATE TRIGGER / VIRTUAL TABLE; general filesystem-write isolation;
 
 **Next** — HAR-2 (automatic profile generation), HTTP API adapter, SYS-1, RE-1.
 
+## 2026-12-02 — Dependabot, gitleaks, license confirmation
+
+**Implemented**
+- Owner confirmed Apache-2.0 (ADR-0002). Dependabot alerts and security updates are enabled on the
+  repository. Version-update config: weekly, grouped npm and GitHub Actions (`.github/dependabot.yml`).
+- Secret scanning: GitHub's native scanner and private vulnerability reporting are unavailable on this
+  private personal repo. CI runs a version-and-checksum-pinned gitleaks 8.30.1 binary over full history
+  (`scripts/gitleaks.sh`, `.github/workflows/gitleaks.yml`). Optional local hook: `scripts/gitleaks-pre-commit.sh`.
+- SECURITY.md: report by direct GitHub message to @O-MetaMatrixLabs-O while the repo is private; no
+  email yet. Private vulnerability reporting will be enabled when the repo is public (owner approval).
+
+**Rejected** — `gitleaks-action` (commercial license required for some accounts).
