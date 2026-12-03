@@ -9,8 +9,10 @@ REA identity: **`https://github.com/morluto/rea`** (MIT, npm `rea-agents`) — t
 
 | Document | Subject |
 | --- | --- |
+| [mandate/CAPFORGE-engineering-mandate.md](mandate/CAPFORGE-engineering-mandate.md) | Owner's founding mandate, REA URL corrected to morluto/rea (changelog at top) |
 | [REA.md](REA.md) | Engineering-team audit of REA: provenance, architecture patterns, limits, integration plan |
-| [REA-verification-and-audit.md](REA-verification-and-audit.md) | Research-team REA verification and audit (independent pass) |
+| [REA-verification-and-audit.md](REA-verification-and-audit.md) | Full technical and licensing audit of morluto/rea at v6.10.1 (owner-confirmed) |
+| [rea-audit/](rea-audit/) | Audit evidence: npm license inventories, npm audit JSON, MCP tool catalog, server info |
 | [CLI-ANYTHING.md](CLI-ANYTHING.md) | Engineering-team audit of HKUDS CLI-Anything |
 | [CLI-Anything-audit.md](CLI-Anything-audit.md) | Research-team CLI-Anything audit (independent pass) |
 | [MCP.md](MCP.md) | MCP spec versions and the official TypeScript SDK (SDK decision input) |

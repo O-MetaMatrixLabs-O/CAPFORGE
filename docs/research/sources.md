@@ -3,10 +3,11 @@
 Access method: `curl`/GitHub REST API from the research box, or a web fetch tool. "200" = page retrieved. npm website pages returned 403 to automated fetches; npm registry JSON endpoints were used instead.
 
 ## Project verification
-- https://github.com/anthropics/rea — **404**
-- https://api.github.com/repos/anthropics/rea — **404**
-- https://api.github.com/orgs/anthropics/repos — no `rea` repository listed
-- https://github.com/morluto/rea — 200 (shallow clone of v6.10.1 reviewed)
+REA = https://github.com/morluto/rea (confirmed by the owner, Matthew Marinelli, 2026-11-26). Verification record for the URL in the original mandate, which was corrected: `github.com/anthropics/rea` returned 404 on the web and API, and the `anthropics` org lists no `rea` repo.
+- https://github.com/morluto/rea — 200 (full clone; audited at tag `rea-agents-6.10.1`, commit `8bb01b514ac766c0c3ecc8f362bd38186eaec9c2`)
+- https://api.github.com/repos/morluto/rea/releases
+- https://github.com/advisories/GHSA-g3hv-75wg-m249
+- Published package `rea-agents@6.10.1` (installed with `--ignore-scripts`; MCP catalog enumerated over stdio)
 - https://api.github.com/users/morluto — account type User
 - https://rea.tools — 200
 - https://registry.npmjs.org/rea-agents — maintainer `morluto`, latest 6.10.1

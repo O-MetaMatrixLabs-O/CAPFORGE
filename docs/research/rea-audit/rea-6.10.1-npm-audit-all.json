@@ -1,0 +1,156 @@
+{
+  "auditReportVersion": 2,
+  "vulnerabilities": {
+    "@electron/asar": {
+      "name": "@electron/asar",
+      "severity": "moderate",
+      "isDirect": true,
+      "via": [
+        "minimatch"
+      ],
+      "effects": [],
+      "range": "4.0.0 - 4.3.1",
+      "nodes": [
+        "node_modules/@electron/asar"
+      ],
+      "fixAvailable": {
+        "name": "@electron/asar",
+        "version": "4.3.4",
+        "isSemVerMajor": false
+      }
+    },
+    "@google-automations/git-file-utils": {
+      "name": "@google-automations/git-file-utils",
+      "severity": "moderate",
+      "isDirect": false,
+      "via": [
+        "minimatch"
+      ],
+      "effects": [],
+      "range": "3.0.1 - 3.2.1",
+      "nodes": [
+        "node_modules/@google-automations/git-file-utils"
+      ],
+      "fixAvailable": true
+    },
+    "@stryker-mutator/core": {
+      "name": "@stryker-mutator/core",
+      "severity": "moderate",
+      "isDirect": true,
+      "via": [
+        "minimatch"
+      ],
+      "effects": [
+        "@stryker-mutator/typescript-checker",
+        "@stryker-mutator/vitest-runner"
+      ],
+      "range": ">=6.4.2",
+      "nodes": [
+        "node_modules/@stryker-mutator/core"
+      ],
+      "fixAvailable": false
+    },
+    "@stryker-mutator/typescript-checker": {
+      "name": "@stryker-mutator/typescript-checker",
+      "severity": "moderate",
+      "isDirect": true,
+      "via": [
+        "@stryker-mutator/core"
+      ],
+      "effects": [],
+      "range": ">=7.0.1",
+      "nodes": [
+        "node_modules/@stryker-mutator/typescript-checker"
+      ],
+      "fixAvailable": {
+        "name": "@stryker-mutator/typescript-checker",
+        "version": "7.0.0",
+        "isSemVerMajor": true
+      }
+    },
+    "@stryker-mutator/vitest-runner": {
+      "name": "@stryker-mutator/vitest-runner",
+      "severity": "moderate",
+      "isDirect": true,
+      "via": [
+        "@stryker-mutator/core"
+      ],
+      "effects": [],
+      "range": "*",
+      "nodes": [
+        "node_modules/@stryker-mutator/vitest-runner"
+      ],
+      "fixAvailable": false
+    },
+    "frida": {
+      "name": "frida",
+      "severity": "moderate",
+      "isDirect": true,
+      "via": [
+        "minimatch"
+      ],
+      "effects": [],
+      "range": ">=16.1.5",
+      "nodes": [
+        "node_modules/frida"
+      ],
+      "fixAvailable": {
+        "name": "frida",
+        "version": "16.1.4",
+        "isSemVerMajor": true
+      }
+    },
+    "minimatch": {
+      "name": "minimatch",
+      "severity": "moderate",
+      "isDirect": false,
+      "via": [
+        {
+          "source": 1244623,
+          "name": "minimatch",
+          "dependency": "minimatch",
+          "title": "minimatch has potential denial of service via globparts amplification",
+          "url": "https://github.com/advisories/GHSA-g3hv-75wg-m249",
+          "severity": "moderate",
+          "cwe": [
+            "CWE-405"
+          ],
+          "cvss": {
+            "score": 0,
+            "vectorString": null
+          },
+          "range": ">=7.0.0 <11.0.1"
+        }
+      ],
+      "effects": [
+        "@electron/asar",
+        "@google-automations/git-file-utils",
+        "@stryker-mutator/core",
+        "frida"
+      ],
+      "range": "7.0.0 - 11.0.0",
+      "nodes": [
+        "node_modules/minimatch"
+      ],
+      "fixAvailable": false
+    }
+  },
+  "metadata": {
+    "vulnerabilities": {
+      "info": 0,
+      "low": 0,
+      "moderate": 7,
+      "high": 0,
+      "critical": 0,
+      "total": 7
+    },
+    "dependencies": {
+      "prod": 144,
+      "dev": 798,
+      "optional": 276,
+      "peer": 31,
+      "peerOptional": 0,
+      "total": 972
+    }
+  }
+}

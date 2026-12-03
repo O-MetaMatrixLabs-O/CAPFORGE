@@ -2,6 +2,16 @@
 
 Newest first. Each entry: what was done, why, alternatives rejected, what failed and how it was resolved, what is incomplete, next.
 
+## 2026-12-02 — Import REA audit, corrected mandate, and NSF SBIR eligibility package
+
+**Implemented (docs only, no code changes)**
+- Finished the uncommitted import of research/funding drafts into `feat/phase0-1-foundation`.
+- Recopied `docs/funding/sbir/eligibility-assessment.md` and `gaps-and-actions.md` from the 2026-12-02 drafts: core NSF SBIR Phase I eligibility **Met** on Matthew's statements (sole U.S.-citizen owner; PI, 40+ hours a week, MetaMatrix Labs his only job; Louisiana LLC with EIN and D-U-N-S). Remaining items are registrations/documentation for a full proposal, not a Project Pitch. Louisiana resources (LTTO/FAST, LSBDC, APEX, Phase 0) and a UEI-vs-D-U-N-S note included.
+- Also committed: corrected mandate (`docs/research/mandate/`), full morluto/rea v6.10.1 audit + evidence, infrastructure credits, LLC-compatible grants, corporate-conversion analysis (no conversion recommended now).
+- Kept the whitepaper's 2026-11-26 CI-verification status note (did not overwrite it with the older draft). Updated C-grant open questions to point at the eligibility assessment.
+
+**Not done:** no Pitch submitted, no SAM/Research.gov/SBA registration, no corporate restructuring, PR #1 not merged.
+
 ## 2026-11-26 — Phase 0/1 foundation and milestone-1 vertical slice
 
 **Implemented**

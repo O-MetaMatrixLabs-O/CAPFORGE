@@ -1,0 +1,264 @@
+name,readOnlyHint,destructiveHint,openWorldHint,description_excerpt
+act_on_build_computer,False,True,True,"Act on a running build computer with screenshot, click, drag, scroll, type, type_secret, key, wait, reset; actions can change app state. Returns driver content/"
+address_name,False,False,False,Resolve the primary analyzed name at a code or data address. Headless providers require an explicit address; GUI providers may default to their current cursor. 
+address_to_file_offset,False,False,False,Map one provider-normalized virtual address to its original nonnegative file offset. The mapping is for that address; it does not imply a contiguous file range 
+analyze_function,False,False,True,"Inspect one native function by symbol or provider-returned address. Default summary returns identity, pseudocode size, facet counts and value-flow availability "
+analyze_javascript_application,False,False,True,"Build a static application graph from a local ASAR or extracted JavaScript app without executing it. Supply input_path, e.g. {input_path:""/apps/client"",source_p"
+analyze_swift_types,False,False,True,"Classify analyzed Swift procedure names into classes, structs, enums, protocols and extensions using manglings or same-address symbol aliases. Returns deduplica"
+analyze_web_bundle,False,False,True,"Recover a static chunk graph, route/endpoint candidates, vendor fingerprints and page-declared WebMCP metadata from JavaScript on one selected CDP page. May fet"
+annotate_native_function,False,True,True,"Atomically rename one function and/or change entry comments, verify readback, and return its refreshed complete dossier. Ghidra resolves interior addresses to f"
+audit_release_exposure,False,False,True,"Report what static analysis of a shipped application artifact recovers. Accepts one local .app bundle, installation directory, ASAR, or executable. Each check h"
+batch_decompile,False,False,True,"Decompile an explicit list of procedure symbols/addresses in input order, with one provider read active per batch. Returns per-item pseudocode, unavailable or e"
+binary_overview,False,False,True,"Summarize the bound document, complete provider-inventory procedure/string row counts, and segments when supported. Counts do not establish discovery of every f"
+binary_session,False,False,True,"Inspect current target, provider capabilities, analysis and server identity without starting analysis. Default summary reports Ghidra checkpoint/ephemeral mode "
+build_call_path,False,False,False,Build every shortest direct-callee path from complete analyze_function Evidence supplied inline or by exact retained-evidence references. References reuse the c
+build_reconstruction_obligation_ledger,False,False,False,"Build a deterministic reconstruction-obligation ledger from an authenticated Evidence bundle, reviewed obligations and an explicit reconstruction manifest. Retu"
+capture_adb_screen,False,False,True,"Capture one frame of the device screen as a PNG (`screencap -p` through exec-out, no device-side file) into a caller-selected output directory, digesting it and"
+capture_browser_scenario,False,True,True,Drive a browser scenario when passive observation cannot exercise the app. Launch the selected executable or connect to a loopback CDP target; actions can chang
+capture_electron_scenario,False,True,True,"Launch and exercise an owned Electron app when passive CDP/Inspector observation cannot answer the question. REA owns startup/teardown; selected click/wait, ren"
+capture_native_ui_scenario,False,True,True,"Interact with one exact native app window through selected-element press, scroll, AXValue text entry and bounded waits. Returns ordered before/after captures an"
+capture_process_scenario,False,True,True,"Run a caller-selected command under a PTY and return process capture Evidence and unknowns. It runs with the user's permissions, can change files or use network"
+capture_web_screenshot,False,False,True,"Capture the current visible viewport of one configured page as an inline, content-addressed PNG artifact. The operation never scrolls, navigates, or evaluates p"
+check_build_task,False,True,True,"Evaluate saved-state task checks or run a screen_judge through its configured model endpoint on a running exported app. Returns per-check results, settling stat"
+close_binary,False,True,True,Release the active engine and owned resources while retaining investigation Evidence and complete Unknown history in memory. Drains earlier requests and queues 
+close_build_computer,False,True,True,"Tear down a build computer and discard its state, cancelling its active call and refusing queued calls. Tries agentenv first, then REA_DOCKER_COMMAND on only th"
+close_frida_session,False,True,True,Unload session scripts and attempt to detach REA's Frida session. Then resume a still-paused spawned process if script cleanup or session detach confirms instru
+close_gdb_session,False,True,True,"Close the owned GDB process after verifying the inferior state. When one live thread group has a verified durable output TTY, REA automatically detaches it, whi"
+close_rizin_debug_session,False,True,True,Close the REA-owned Rizin debugger only after verifying no inferior remains or detaching one with a verified caller-selected TTY output sink. A detached target 
+collect_adb_bugreport,False,False,True,"Collect one device-generated bugreport archive (`adb bugreport`) into a caller-selected output directory, digesting the zip. The archive contains the device's o"
+comment,False,False,False,"Read the regular analysis comment at an explicit address, or the current cursor where supported. Returns null when absent; use set_comment to write one."
+compare_application_versions,False,False,False,"Compare two authenticated JavaScript Application Graph versions, supplied inline or by exact retained reference. Returns added, removed, changed, ambiguous and "
+compare_artifacts,False,False,False,"Compare complete artifact inventories by occurrence path, content identity, metadata and graph relations; root . identifies the outer container separately. Acce"
+compare_bundles,False,False,False,"Compare two canonical Evidence bundles by exact record membership, explicit one-to-one observation pairs, and complete residual-unknown revision histories. Supp"
+compare_functions,False,False,False,"Compare two explicit analyze_function Evidence records or exact retained session references across identity, exact provider text, calls, references, strings, an"
+compare_javascript_export_shapes,False,False,False,"Compare static return-property shapes for one exact module/export on each authenticated JavaScript Application Graph, inline or retained. Variants pair only by "
+compare_managed_members,False,False,False,"Compare two authenticated inspect_managed_members Evidence records, inline or retained, using unique exact type/name/signature/CIL or decoded structural matches"
+compare_process_captures,False,False,False,"Compare compatible process captures, inline or by {kind:""retained-evidence"",evidence_id}, across terminal, interaction, lifecycle, process, filesystem, command-"
+compare_source_to_bundle,False,False,False,"Map committed historical source to an authenticated JavaScript Application Graph. Supply HistoricalSourceGraph inline or as {kind:""file"",path:""/absolute/source."
+compare_static_and_observed_endpoints,False,False,False,"Compare static JavaScript endpoints with requests recorded in HAR Evidence, supplied inline or retained; acquires no files, targets or URLs. Returns exact or in"
+compare_wasm_interfaces,False,False,False,"Compare typed core WASM import/export names, kinds and exact signatures from two authenticated inspect_wasm_artifact Evidence records. Select imports, exports o"
+compare_web_captures,False,False,False,"Compare two passive page inspections or two recorded browser scenarios. For passive captures, pass before/after with each complete inspect_web_page normalized_r"
+compare_web_screenshots,False,False,False,Compare two self-verifying PNG screenshot artifacts with local pixel metrics. Returns exact changed-pixel ratios and channel deltas without OCR or external serv
+correlate_static_and_runtime,False,False,False,Evaluate every explicit caller-declared hypothesis between static and runtime comparison Evidence supplied inline or by exact retained-evidence references. Simi
+current_address,False,False,False,Return Hopper's current cursor address for the selected document. Use only for interactive navigation state; prefer explicit addresses in reproducible investiga
+current_document,False,False,False,Return the document currently selected by REA's Hopper bridge.
+current_procedure,False,False,False,Return the analyzed procedure containing Hopper's current cursor. This uses GUI cursor state and is not a procedure-name lookup.
+cutter_command,False,True,True,Run one arbitrary Rizin command in a selected Cutter session; it may persist edits or execute plugin effects. Reports completion uncertainty as Evidence; do not
+decode_android_resources,False,False,True,"Decode APK resources with apktool d --no-src: readable manifest, version/SDK facts, string resources/locales and decoded file count. Uses a temporary workspace "
+decode_interface_builder,False,False,False,"Decode compiled storyboard and nib archives inside the active Apple app bundle, including keyed property lists and NIBArchive object tables, into a bounded obje"
+decode_signal_recording,False,False,True,"Decode a saved logic/signal recording with an explicitly selected sigrok decoder stack, channels and options. Returns literal text, sample ranges, diagnostics, "
+decompile_all,False,False,True,"Export pseudocode for all or selected analyzed functions to a directory; returns a manifest/index, with bodies kept in files. Existing output requires resume wi"
+decompile_jeb_item,False,False,True,"Decompile one type or method to engine pseudo-code using its decompiler (Dalvik, Java, or native). item_address comes from the engine's code item listing; unit_"
+demangle_swift,False,False,True,"Demangle an ordered list of single-line Swift symbols without Hopper. Returns demangled, unchanged or invalid for every input; invalid entries do not discard va"
+discover_webmcp_tools,False,False,True,Passively inventory every page-registered WebMCP tool and its complete structural input-schema summary using the experimental CDP WebMCP domain. Metadata is pag
+evaluate_reconstruction_coverage,True,False,False,"Check evidence-backed reconstruction coverage for one named boundary. Missing ownership or inventory is partial; stale, weak, truncated, skipped, unresolved or "
+execute_rizin_command,False,True,True,"Run one caller-selected Rizin command on a local artifact. Commands/plugins can execute code, mutate files, access network and read outside the artifact; those "
+export_build_environment,False,True,True,"Export the stopped capture and given tasks as an agentenv app bundle, seeded at seed. Each task uses its selected end checkpoint (end by default) and its captur"
+export_environment_bundle,False,False,False,Write an agent environment bundle from capture_browser_scenario Evidence or HAR inspect_web_network_capture Evidence to an absent absolute output_directory whos
+export_evidence_bundle,False,True,False,Atomically write the session's deterministic Evidence bundle to the requested local path. Existing files require overwrite: true; records and manifests use cano
+export_web_scripts,False,False,False,Export JavaScript bytes already retained in one local inspect_web_page or capture_browser_scenario JSON capture (normalized result or complete Evidence). Writes
+extract_artifact,False,False,True,"Write all or selected regular files from the active supported archive to an absent absolute output_root, or a fresh temporary directory if omitted. Use exact in"
+extract_firmware,False,False,True,"Extract selected local firmware bytes with Unblob 26.6.x (verified with 26.6.4) into an absent output directory. Returns verified child paths/digests, derivatio"
+extract_uefi_firmware,False,False,True,"Extract FFS bodies and section payloads from a local UEFI image into an absent directory. A volume, file or section selection includes its descendants. Use sour"
+find_changed_behavior,False,False,False,"Aggregate validated process, artifact, and function comparison Evidence, supplied inline or by exact retained-evidence references from this session. Original re"
+find_xrefs_to_name,False,False,False,"Find references to an exact analyzed symbol name: resolves the name, then returns its address and referencing addresses. name_not_found means lookup is unresolv"
+frida_session_status,False,False,False,Read observed Frida session state on each call. Default detail=complete returns queued script messages and capture truncation. detail=summary retains the comple
+gdb_console,False,True,True,"Run one unrestricted command in a persistent GDB session; commands can run shell, change target state, access files and network. Returns ordered MI/console/targ"
+gdb_session_status,True,False,False,Return the observed lifecycle state and bounded recent MI records and process diagnostics for one persistent REA GDB session; closed_reason says why a closed se
+get_call_graph,False,False,True,"Traverse the provider-observed caller or callee graph from one symbol/address, returning canonical-address nodes with per-node outcomes. Use trace_call_path for"
+get_evidence_bundle,True,False,False,Read retained Evidence and tracked questions without rerunning providers. Default complete returns an importable canonical bundle. detail summary lists record m
+get_navigation_context,False,False,False,"Return the selected document, current address, and containing/current procedure in one provider-neutral result. The result reflects sequential provider observat"
+get_objc_classes,False,False,False,"Find Objective-C class labels, optionally by literal substring. Labels remain separate unless exact selected-image pointer-fixup Evidence establishes the same i"
+get_objc_protocols,False,False,False,Discover and deduplicate Objective-C and Swift protocol labels.
+goto_address,False,False,False,Move Hopper's GUI cursor to a mapped address and return the observed cursor address. Interior coordinates snap to the containing analyzed object's start. Unmapp
+guided_workflows,True,False,False,"List or render REA's existing guided workflows. Rendering returns guidance only; it does not inspect targets, start analysis, or change session state.  Provide "
+identify_flutter_build,False,False,False,"Identify a Flutter app's build facts by pure parsing: observed Dart snapshot hashes from lib/<abi>/libapp.so, per-ABI library digests, the engine library's GNU "
+import_evidence_bundle,False,False,False,"Read the JSON bundle at the supplied local path, validate every Evidence ID and canonical manifest, then atomically merge it. Imported content is data only and "
+import_managed_reconstruction,False,False,False,Import decompiler-produced managed reconstruction against authenticated inspect_managed_members Evidence supplied inline or by exact retained reference. The wor
+inline_comment,False,False,False,"Read the inline instruction comment at an explicit address, or the current cursor where supported. Returns null when absent; use set_inline_comment to write one"
+inspect_adb_client,False,False,True,"Inspect the caller-selected adb client: resolved binary, version, and install path. Never contacts devices and never starts the adb server. REA never installs p"
+inspect_adb_device,False,False,True,"Inspect one device's build identity through a fixed `getprop` whitelist: Android and SDK versions, security patch, fingerprint, product identity, CPU ABIs, and "
+inspect_adb_display,False,False,True,Read physical and override size/density from `wm size` and `wm density`. Malformed numeric declarations are retained in numeric_issues with partial coverage; op
+inspect_adb_package,False,False,True,"Inspect installed-package versions, install times, installer, user id, flags, and requested-permission count through read-only `dumpsys package`. Malformed nume"
+inspect_adb_window,False,False,True,"Report the window manager's focus declarations with display context, original lines and explicit summary status. Reads `dumpsys window windows`, falling back to"
+inspect_address_context,False,False,True,"Inspect one explicit reproducible address for its analyzed name, containing procedure, regular and inline comments, and matching bookmarks. Each unsupported fac"
+inspect_analysis_settings,True,False,False,"Inspect REA's editable runtime admission sizes, deadlines and worker heaps, their bounds, launch values and application points. No active target is required. Fi"
+inspect_analysis_view,False,False,False,"Read summaries, selected facts, or pages from completed Evidence without rerunning analysis. Use the producing tool’s retained-view handoff for compatible selec"
+inspect_android_class,False,False,True,"Inspect one exact Android class's methods, fields, inner classes, DEX prototypes and encoded static final values without generating source. Select an overload_i"
+inspect_android_jni_bindings,False,False,True,"Link an APK's DEX native declarations to Java_* exports and static JNINativeMethod candidates by ABI and exact library occurrence, without executing it or loadi"
+inspect_android_method,False,False,True,"Decompile one Android method, with explicit overload_index when names collide and smali fallback when needed. Reports DEX prototype, representation, fallback ma"
+inspect_android_package,False,False,True,"Inspect APK package/SDK/permission declarations, decoded manifest, static components and class/resource counts without executing it or verifying signatures. Req"
+inspect_api_contract,False,False,False,"Inspect declared APIs in local OpenAPI JSON or GraphQL SDL without a session, network requests or target execution. OpenAPI 3.0/3.1/3.2 returns inline method/pa"
+inspect_apk_signature,False,False,False,"Inspect declared APK v1/v2/v3/v3.1 signers, certificate fingerprints, digests, SDK ranges, rotation lineage and source stamp without executing Android code. Ret"
+inspect_apktool_client,False,False,True,"Inspect the caller-selected apktool launcher: resolved command, selection source, and version. Decodes nothing. REA never installs Apktool or Java; select a lau"
+inspect_apple_ips,False,False,False,"Inspect a local Apple .ips crash report for process, exception/termination, thread, image and lossless register facts with deterministic classification. Crash p"
+inspect_artifact,False,False,True,"Inventory the active archive, app package, firmware container or supported packaged executable without running it. Returns nested content-addressed inventory Ev"
+inspect_asset_catalog,False,False,True,Inspect compiled Assets.car metadata in an active Apple app bundle. Returns stable paginated catalog and rendition records with raw assetutil metadata and catal
+inspect_binary_hardening,False,False,False,"Inspect static hardening declarations in a local ELF, PE or Mach-O, including every universal slice. Reports PIE/ASLR, NX, RELRO, stack-protector/FORTIFY signs,"
+inspect_binary_layout,False,False,True,"Inspect static ELF section/segment, symbol, relocation, linkage and mitigation facts with artifact SHA-256 Evidence, without launching the image. Linux x64 requ"
+inspect_byte_entropy,False,False,False,"Inspect Shannon byte entropy for one explicit local file offline, without execution, extraction or external tools. Returns file-wide SHA-256 and entropy, fixed-"
+inspect_dart_aot,False,False,False,Inspect one APK ABI's Dart AOT snapshot without executing it. Supports legacy split VM/isolate FullAOT kind 3 and unified FullAOT kind 2. Returns the observed p
+inspect_desktop_application,False,False,False,"Identify runtime candidates and next probes in a local desktop app directory from bounded listings, headers and metadata. Recognizes .NET, Unity Mono/IL2CPP, Un"
+inspect_devicetree,False,False,False,"Inspect an explicit local flattened devicetree blob (FDT v16/v17) without execution or external tools. Returns validated header, memory reservations, full node/"
+inspect_dwarf_units,False,False,False,"Inspect DWARF 2 through 5 compile-unit headers and the unit DIE in one explicit local ELF, Mach-O, or PE image without executing the image or opening a disassem"
+inspect_electron_fuses,False,False,False,"Inspect packaged Electron fuse bytes in one local macOS app bundle, Electron Framework binary, Windows PE executable, or Linux ELF executable. Returns the artif"
+inspect_electron_page,False,False,True,Passively inspect one Electron file page by supplying its loopback CDP endpoint and target ID. The provider rechecks that the target currently exists at that en
+inspect_elf_debug_link,False,False,False,Inspect one explicit local ELF32/ELF64 image for separate debug-file linkage without executing it or opening a disassembler. Returns .gnu_debuglink file name an
+inspect_elf_dependencies,False,False,False,"Inspect one explicit local ELF32/ELF64 ET_EXEC or ET_DYN image's load-time dynamic dependencies without executing it, invoking the dynamic loader, or opening a "
+inspect_elf_notes,False,False,False,Inspect one explicit local ELF32/ELF64 image's PT_NOTE program headers and SHT_NOTE sections without executing it or opening a disassembler. Returns note-table 
+inspect_elf_unwind_ranges,False,False,False,"Inspect ELF32/64 .eh_frame and .eh_frame_hdr for paged FDE function ranges, associated CIE facts, LSDA/personality pointers, symbol matches and search-table agr"
+inspect_erlang_beam,False,False,False,"Inspect an Erlang BEAM IFF file without executing bytecode or requiring Erlang. Returns chunk byte ranges/digests, atoms, exports/imports/lambdas and Code heade"
+inspect_evm_interface,False,False,True,Infer interface candidates from explicit local flat EVM bytecode using bundled EVMole 0.9.3/WASM; select raw or hex encoding. Linux x64 profile; EOF-style EF00 
+inspect_firmware_regions,False,False,True,"Inspect signature candidates in a local firmware file with Binwalk 3.1.x (verified with 3.1.0). Returns offsets, reported lengths, descriptions and raw confiden"
+inspect_go_binary,False,False,False,"Read embedded Go compiler, module, dependency/replacement and build-setting metadata from a local ELF, PE or selected Mach-O slice without running it or requiri"
+inspect_gpu_code_objects,False,False,False,"Inspect CUDA/HIP code objects in local ELF/PE, fatbins, CUBIN, PTX or Clang HIP bundles without GPU tools or target execution. Default inventory hashes the full"
+inspect_il2cpp_metadata,False,False,False,"Inspect Unity IL2CPP metadata versions 24/27/29/31/39, optionally linking a selected 64-bit little-endian Mach-O/PE/ELF binary without execution. Returns metada"
+inspect_jeb_client,False,False,True,"Inspect the running JEB client serving MCP: engine version, GUI or headless mode, and startup time. Does not open a target. Requires a caller-started JEB client"
+inspect_kernel_build_config,False,False,False,"Inspect a local Linux kernel image (vmlinux, raw arm64 Image, x86 bzImage/zImage or configs.ko) for the version/builder/compiler banner and embedded CONFIG_IKCO"
+inspect_kernel_module,False,False,False,"Inspect an uncompressed local ELF32/64 ET_REL Linux kernel module for ordered .modinfo entries, symbol CRCs, module/export/init/exit section facts and appended "
+inspect_keyed_archive,False,False,False,"Inspect one Foundation NSKeyedArchiver plist in the active app bundle as original object-table nodes, class descriptors, named roots, and UID edges. Preserves s"
+inspect_macho,False,False,True,"Inspect Mach-O slices, load commands, linkage, build metadata, segments/sections and permissions without launching Hopper. Returns command provenance and explic"
+inspect_managed_artifact,False,False,False,"Inspect PE/CLI identity, classification and metadata inventories from an explicit path or selected managed target without loading or executing code. Default com"
+inspect_managed_members,False,False,False,"Inspect PE/CLI types, members, signatures, CIL hashes/instruction tuples, exception regions, static calls, field accesses and loaded #US strings without executi"
+inspect_managed_native_boundaries,False,False,False,"Inspect PE/CLI ModuleRef, ImplMap/PInvoke declarations, CLI native-header indicators, and non-IL method implementation flags without loading or executing target"
+inspect_maven_gradle_metadata,False,False,False,"Inspect a local Maven pom.xml or Gradle .module metadata file as static bytes, without running Maven or Gradle, resolving a dependency tree, or contacting a rep"
+inspect_model_artifact,False,False,False,Inspect GGUF v2/v3 or safetensors metadata and tensor declarations without loading weights or running inference. Default hash header commits only a prefix: full
+inspect_native_api,False,False,True,"Inspect recovered parameter/return boundary types and jump-table dispatch for one native function selected by symbol or address. Returns confidence, supporting "
+inspect_native_data_type,False,False,False,"Inspect one recovered type by exact database category path or defined typed data address. Returns observed size, alignment, packing, fields, bitfields, enum val"
+inspect_native_dispatch_metadata,False,False,False,"Inspect analyzed Objective-C class/method and Swift mangled symbols, with optional exact Objective-C import-pointer binding facts from the selected Mach-O slice"
+inspect_native_exports,False,False,False,Inspect PE/ELF exports without execution or an analysis engine; use inspect_macho for Mach-O. Returns named/ordinal/forwarded PE exports or defined ELF dynamic 
+inspect_native_initializers,False,False,False,List declared initializer/finalizer functions in a local ELF32/64 or selected Mach-O slice without execution. Returns paged slots and resolved target addresses/
+inspect_native_instruction,False,False,False,"Inspect bytes, mnemonic, operand tokens, flow and typed incoming/outgoing references at one code/data address. Ghidra preserves the query and separately reports"
+inspect_native_load_image,False,False,False,"Inspect provider source digests, loaded mappings, relocations, entries and register context without executing or changing the target. Independent snapshot check"
+inspect_ntfs_journal,False,False,False,Inspect USN V2/V3/V4 records from a local acquired NTFS journal with a caller-paired MFT from the same volume. Reads at most 64 MiB per file. Returns source-ord
+inspect_nuget_nupkg,False,False,False,"Inspect a local NuGet .nupkg ZIP without restoring, executing, or contacting a feed. Returns package identity (id, version, authors, description), license and r"
+inspect_packet_capture,False,False,True,"Extract caller-selected TShark fields from a saved packet capture, with display filters, decode-as rules and pass mode preserved. Returns frame numbers, repeate"
+inspect_packet_fields,False,False,True,"Find protocols or field definitions registered in installed TShark 4.x. kind defaults to protocols; use fields with an optional exact protocol abbreviation, the"
+inspect_pcap_capture,False,False,True,"Summarize a saved pcap/pcapng snapshot: exact packet count, SHA-256, IP endpoints, DNS questions/addresses, TLS SNI, protocols and HTTP URIs. Use inspect_packet"
+inspect_pcap_client,False,False,True,"Inspect the caller-selected tshark and capinfos binaries: selected commands, selection sources, and versions. Both tools must be usable. Reads no capture file. "
+inspect_pe_certificates,False,False,False,Inspect a local PE32/PE32+ certificate directory without executing it or verifying signatures. Returns WIN_CERTIFICATE ranges/types/digests and structurally dec
+inspect_pe_imports,False,False,False,"Inspect local PE32/PE32+ standard and delay-load imports without execution. Returns DLL/named/ordinal imports, ILT/IAT RVAs, descriptors and a pefile-compatible"
+inspect_pe_load_config,False,False,False,"Inspect PE32/PE32+ TLS callbacks and sized load configuration without executing the image. Returns callback VA/RVA/file offsets and sections, security cookie, S"
+inspect_pe_resources,False,False,False,"Inspect a local PE32/PE32+ resource tree without execution: type/name/language identities, empty branches, UTF-16 names, payload RVA/file ranges/digests and sta"
+inspect_playwright_trace,False,False,False,"Inspect a local Playwright v10 trace ZIP offline, without browser replay or requests to recorded URLs. Returns action boundaries, console/network facts, screens"
+inspect_plist,False,False,True,"Parse Info.plist from an open binary or bundle-resource session, or select path within that session. Use open_binary or open_bundle_resources first. Returns nor"
+inspect_python_pyc,False,False,False,"Inspect local CPython 3.7–3.15 .pyc headers and nested code objects without executing bytecode, invoking Python or recovering source. Returns pinned version/hea"
+inspect_recorded_crash,False,False,True,"Inspect a saved Linux ELF64 little-endian amd64/AArch64 core without launching its target or attaching to a live PID. Returns recorded segments, raw notes/range"
+inspect_rust_binary,False,False,False,"Read the embedded cargo-auditable crate dependencies of a local ELF, PE, selected Mach-O slice or WebAssembly core module without running it or requiring Rust. "
+inspect_signal_decoders,False,False,True,"List installed sigrok decoder IDs/names, or supply an exact decoder ID to inspect its channel/option help. Use returned IDs/options with decode_signal_recording"
+inspect_signature,False,False,True,"Inspect the selected Mach-O slice's signing identity, hashes, authorities, requirement, entitlements and hardened-runtime state from a digest-verified snapshot."
+inspect_sqlite_database,False,False,True,Inspect a local SQLite snapshot and sibling WAL without modifying them. Returns their SHA-256 and schema inventory; select an exact ordinary table and columns f
+inspect_uefi_firmware,False,False,True,"Map PI firmware volumes, FFS files, section chains, AMD PSP directory candidates and uncovered ranges in a local flash image. Report integrity observations and "
+inspect_uefi_nvram,False,False,False,"Map valid AMI NVAR entries inside a local flash image, including nested factory defaults such as StdDefaults. Reports raw link displacements, attributes, inline"
+inspect_v8_code_cache,False,False,False,"Inspect a local bytenode .jsc or compatible V8 code-cache container as static bytes, without V8, bytenode, child processes or decompilation. Returns artifact id"
+inspect_wasm_artifact,False,False,True,"Validate and inspect local WASM with caller-supplied WABT 1.0.42, without executing it or fetching dependencies. Returns artifact SHA-256, sections, import/expo"
+inspect_web_event_listeners,False,False,True,"Inspect listeners registered directly on the first main-document CSS match in one selected CDP page. Returns event flags, native callback locations, source owne"
+inspect_web_network_capture,False,False,True,"Inspect a saved local HAR 1.2, mitmproxy, Fiddler SAZ or supported aioquic qlog capture without contacting recorded URLs. Returns source-linked records, preserv"
+inspect_web_page,False,False,True,"Passively inspect one selected page target through CDP without evaluating JavaScript, navigating, clicking, closing, or mutating the page. If no origin filter i"
+inspect_windows_shortcut,False,False,False,"Inspect a local Windows Shell Link (.lnk) without resolving or executing its target, COM, or network access. Returns header/time/display facts, target-ID/link-i"
+inspect_with_objdump,False,False,True,Inspect a local artifact with caller-selected objdump and GNU-style arguments; the executable implementation/version is unverified. operation disassemble option
+install_adb_package,False,True,True,"Install one local APK on the device (`adb install [-r]`), recording the APK's host digest and byte size. A device-mutating tool: `replace_requested` records whe"
+instrument_with_frida,False,True,True,"Run caller-authored Frida JavaScript against a selected process for one observation window, then detach. Scripts can read/change target memory and behavior and "
+list_adb_devices,False,False,True,"List attached devices exactly as `adb devices -l` reports them: serial, state, transport, model metadata, and an inferred emulator/physical kind with its eviden"
+list_adb_directory,False,False,True,"List the immediate children of one absolute device directory, including hidden entries: names, kinds, permissions, owner, group, sizes, dates, and symlink targe"
+list_adb_features,False,False,True,List the device's declared hardware and software features (`pm list features`) for device fingerprinting. Read-only.
+list_adb_packages,False,False,True,"List installed packages on one device with each base APK's device path, optionally scoped to third-party or system packages. Paths are device filesystem paths, "
+list_adb_processes,False,False,True,"List running processes exactly as `ps -A` reports them: user, pid, ppid, rss, state, and name. Useful for pairing with instrumentation lanes. Read-only."
+list_adb_services,False,False,True,List the device's binder services with their interfaces (`service list`). Read-only.
+list_architectures,False,False,True,"List thin/universal Mach-O slices with file offsets, sizes, alignment, coverage and native-tool provenance. native_command_timeout_ms bounds lipo, independently"
+list_bookmarks,False,False,False,List every bookmark in the selected Hopper document as address and name pairs; unnamed bookmarks retain a null name. Use bookmarks as analyst-authored navigatio
+list_browser_targets,False,False,True,"List pages exposed by one loopback Chrome DevTools Protocol endpoint, optionally filtered by exact origin. Returns target IDs and URLs; query values and fragmen"
+list_cutter_sessions,False,False,True,Find live REA bridge sessions in Cutter and return document identity and bridge-directory security status. Examines at most 256 descriptors with up to eight con
+list_documents,False,False,True,List provider program or document identities. Hopper may expose several documents; a Ghidra headless session contains exactly its one imported Program.
+list_electron_targets,False,False,True,List every Electron file:// page target from a selected loopback CDP endpoint. Local file paths are canonicalized after symlink resolution. Selecting an endpoin
+list_frida_devices,False,False,True,"List Frida devices currently available to this host, optionally connecting to the caller-selected remote Frida endpoint. Remote authentication options are used "
+list_frida_processes,False,False,True,List processes observed on a selected Frida device or caller-supplied remote endpoint. A remote connection is closed after discovery; authentication values are 
+list_javascript_runtime_targets,False,False,True,List every eligible Node/Electron V8 Inspector target from an explicit literal-loopback endpoint. Node discovery file locations that cannot be verified are pres
+list_jeb_units,False,False,True,"List project units by stable unit path and type, with optional wildcard filter, parent restriction, and pagination. The engine caps pages at 100 units; a full p"
+list_names,False,False,False,"List every analyzed memory and external symbol as address/value pairs. Provider metadata distinguishes Ghidra primary, dynamic, external, type, and source facts"
+list_procedures,False,False,True,List every analyzed procedure as address/value pairs after provider analysis. Ghidra metadata distinguishes thunks and external functions; use returned addresse
+list_segments,False,False,False,"List segments or memory blocks using exclusive end addresses. Ghidra reports block permissions, address space, image base, initialization, and overlay facts; Ho"
+list_strings,False,False,True,"List every provider-reported string object or candidate, or filter to one address, as address/value pairs with encoding, terminator status, and byte length when"
+list_unknowns,True,False,False,"List tracked questions' current revisions in deterministic ID order, with exact status/severity/domain filters. Complete inline by default; offset/limit pages t"
+load_frida_script,False,True,True,Load caller-supplied JavaScript into a Frida session. Scripts can read or change target memory and behavior and can access the target process's capabilities. Me
+mark_build_checkpoint,False,False,True,"Checkpoint the running capture under a unique name; returns acknowledged counts and up to 10 changed files. Files named by window titles rank first, then state_"
+match_native_functions,False,False,False,"Pair two retained list_procedures inventories by unique exact symbols, then unique identical observed bytes. Optional same-context name/body/byte/dossier Eviden"
+measure_build_task,False,True,True,"Measure how hard an exported bundle's task is for a model: run it in fresh agentenv computers on this host, each solve the bundle's own steps with the agent dep"
+next_address,False,False,False,"Return the next analyzed object address after an explicit address or current cursor. This is a navigation primitive, not instruction-flow or CFG analysis."
+observe_javascript_runtime,False,False,True,"Passively observe loaded-script and execution-context metadata on one loopback Node/Electron V8 Inspector target, selected by inspector_endpoint and target_id. "
+observe_native_calls,False,True,True,Launch the active Mach-O under LLDB and record selected function/Objective-C method entries; the owned process is killed at max_events or duration_ms. Target ex
+observe_native_ui,False,False,True,"Observe one already-running native app window by PID/window ID, bound to the active Mach-O target. Returns a bounded accessibility tree and window screenshot; s"
+observe_web_execution,False,True,True,"Instrument one selected CDP page for a finite, externally driven precise coverage window. Resets execution counters and prevents optimized execution until stopp"
+observe_web_session,False,False,True,Arm a CDP observation window of the requested duration while the user operates the page. By default it follows the selected target's current origin; an explicit
+open_binary,False,True,True,Open a validated local artifact or analysis database and bind its analysis provider. Switching target/provider can discard ephemeral Ghidra edits even if the la
+open_bundle_resources,False,True,True,"Open a local app bundle for read-only plist, Interface Builder, asset catalog, and keyed archive inspection without resolving or inventing its executable identi"
+open_jeb_project,False,False,True,Open or create a JEB project from an artifact file or existing .jdb2 database on the engine host. Returns the project's input-file digests and top-level units. 
+prev_address,False,False,False,Return the previous analyzed object start before an explicit address or current cursor. This is a navigation primitive and may fail at document boundaries; data
+procedure_address,False,False,True,Resolve an unambiguous procedure symbol name or provider-normalized address to its canonical entry address. External address spaces remain explicit. Select deta
+procedure_assembly,False,False,True,Return assembly for one analyzed procedure identified by symbol or hexadecimal address. Use when pseudocode loses calling-convention or instruction-level detail
+procedure_callees,False,False,True,Return the provider's resolved direct callees for one procedure identified by symbol or address. Unresolved indirect calls may be absent; use analyze_function a
+procedure_callers,False,False,True,Return the provider's resolved direct callers for one procedure identified by symbol or address. Results reflect completed static analysis and may omit unresolv
+procedure_info,False,False,False,"Return provider metadata for one procedure identified by symbol or address: entrypoint, signature, locals, size, block count, and complete inclusive body ranges"
+procedure_pseudo_code,False,False,True,"Decompile one analyzed procedure by symbol or provider-normalized address. Returns provider-specific pseudocode or null, never original source; raw_result.pseud"
+procedure_references,False,False,False,Return incoming or outgoing reference edges for one procedure. Ghidra preserves detailed reference flags; Hopper preserves native CallReference classifications 
+project_android_application_graph,False,False,False,Build a static Android application inventory from the authenticated nested inventory Evidence returned by inspect_artifact for an APK. Returns component paths/h
+project_apple_application_graph,False,False,False,"Build a static Apple application inventory from the authenticated nested inventory Evidence returned by inspect_artifact for an IPA, .app directory, ZIP or DMG."
+project_harmony_application_graph,False,False,False,"Build a static HarmonyOS inventory from the authenticated nested inventory Evidence returned by inspect_artifact for a HAP, HSP or App Pack. Returns packaging h"
+project_managed_application_graph,False,False,False,"Project authenticated managed artifact, member, and native-boundary Evidence, supplied inline or by exact retained reference, into the provider-neutral applicat"
+pull_adb_file,False,False,True,"Pull one absolute device path (a database, shared-preferences XML, or any readable file) into a caller-selected output directory, digesting it with SHA-256. The"
+pull_adb_package,False,False,True,"Pull one installed package's complete APK set (base plus every split, as `pm path` reports) from the device into a caller-selected output directory, creating a "
+push_adb_file,False,True,True,"Push one local file to an absolute device path. If the destination is an existing directory, adb places the file inside it under the local basename and the resu"
+read_adb_logcat,False,False,True,"Read a bounded dump of the device log (`logcat -d -t`) for one buffer, optionally restricted to a process id. No streaming, no clearing; the newest lines are ke"
+read_adb_setting,False,False,True,"Read one settings value (`settings get`) from the system, secure, or global namespace. Absent keys report the device's own null observation. Read-only; writing "
+read_bytes,False,False,False,"Read analyzed bytes from one provider-normalized virtual address. Ghidra reads initialized memory, which can include loader fixups; these bytes can differ from "
+read_function_instructions,False,False,True,Return every raw instruction for one analyzed procedure. Instruction text and body extent are provider-specific. Ghidra terminal-call assumptions that may cut t
+read_guidance_section,True,False,False,Retrieve a section selected by search_guidance from the installed REA guidance bundle. Reports stale locators and unavailable bundles explicitly. Returns docume
+reconcile_javascript_runtime,False,False,False,"Reconcile verified static JavaScript application graphs with existing passive web/Electron CDP, passive V8 Inspector, or provider-owned active Electron Evidence"
+record_build_consent,False,False,False,"Record a consent the person gave, in their own words, after you asked them: kind licence when they accepted a licence the app or its installer shows, which you "
+record_unknown,False,False,False,"Create one deterministic residual unknown and immutable mutation evidence. Its scope is the active binary analysis target digest, or null without an active targ"
+recover_javascript_sources,False,False,True,"Recover readable modules from local UTF-8 JavaScript bundles into an absent output_directory, without executing application code. Requires caller-supplied Wakar"
+reset_investigation,False,True,True,"Discard retained Evidence and Unknown revision history, including engine replay/source bindings, while keeping a healthy active engine open. Drains earlier work"
+resolve_adb_packages,False,False,True,Find installed packages by case-insensitive package-name substring and return each base APK device path. Pass an exact returned name to pull_adb_package to retr
+resolve_containing_procedure,False,False,True,"Resolve an arbitrary address, including an interior instruction or exact external entry, to its provider-analyzed containing procedure. A negative result distin"
+resolve_native_call_targets,False,False,False,Resolve one explicit static call site using typed provider call references. Preserves ambiguous targets as candidates and unresolved computed calls as unknown; 
+resume_frida_session,False,True,True,Resume the process created by a paused Frida spawn session. Attached processes are already running and cannot be resumed through this operation.
+rizin_debug_command,False,True,True,"Run one unrestricted command in a persistent Rizin debugger; it can access target state, plugins, shell, files and network. Returns raw/interleaved session outp"
+rizin_debug_session_status,False,False,False,Return observed lifecycle state and bounded recent NUL-framed output and process diagnostics for one Rizin debugger session; closed_reason says why a closed ses
+search_android_classes,False,False,True,Search complete top-level decompiler class-name rows in an explicit local APK by case-sensitive substring. Empty query inventories all rows. Repeated names rema
+search_bytes,False,False,False,Find masked byte signatures in initialized analyzed memory. Hex byte pairs and ?? wildcards are supported; an optional equal-length hex mask selects bits. Bound
+search_guidance,True,False,False,"Find installed REA workflow guidance by query words. Returns ranked sections, pages and locators for read_guidance_section; every non-generic word must match, w"
+search_procedures,False,False,True,"Find analyzed procedures by literal name (default) or regex, including accepted secondary names. Returns deterministic provider-inventory matches under primary "
+search_strings,False,False,True,"Find provider-reported strings by literal text (default) or regex. Complete results cover that inventory, not all artifact text; packed/undefined strings or ind"
+set_address_name,False,True,False,Assign an analyst name to one mapped hexadecimal address and report whether the native edit succeeded and exact readback matched. Hopper rejects symbol names ex
+set_addresses_names,False,True,False,"Assign analyst names to multiple mapped addresses in one call and return per-address edit/readback success booleans. Hopper validates mapped destinations, nativ"
+set_bookmark,False,True,False,Create or update a bookmark at a mapped hexadecimal address and report readback success. Omit name to preserve an existing name or create an unnamed bookmark; a
+set_comment,False,True,False,Write a regular analysis comment at a hexadecimal address and return whether readback matched. An empty comment clears it. This mutates the Hopper document; use
+set_inline_comment,False,True,False,"Write an inline instruction comment at a hexadecimal address and return whether readback matched. An empty comment clears it; Hopper may flatten newlines, produ"
+start_adb_activity,False,True,True,"Start an intent with `am start -W`: one action, optional data URI, optional explicit component, and up to 16 typed extras (string, boolean, int, long, float). A"
+start_adb_app,False,True,True,Start one installed app's resolved launcher activity with `am start -W -n`. A device-mutating tool for dynamic analysis. The full wait report determines success
+start_build_capture,False,True,True,Launch the app under capture on a request-built computer and return its open-window screenshot. Downloads package lists as the computer user to identify sources
+start_build_computer,False,True,True,"Start a local agentenv computer, installing/downloading app packages as needed; returns computer_id and a first screenshot. Requires Docker and REA_AGENT_ENV_CO"
+start_frida_session,False,False,True,"Attach Frida to one selected process or spawn one selected target. Spawned targets remain paused until resume_frida_session, allowing scripts to load before exe"
+start_gdb_session,False,False,True,Start a persistent caller-supplied GDB session and return its session ID. Linux only; detaching a live inferior during close requires a verified durable output 
+start_rizin_debug_session,False,True,True,Start a persistent Rizin debugger for one selected target/backend. Linux and a caller-selected TTY for inferior stdin/stdout/stderr are required; the target may
+stop_adb_app,False,True,True,"Force-stop every process of one package (`am force-stop`), ending a dynamic-analysis run. A device-mutating tool; it succeeds whether or not the package had run"
+stop_build_capture,False,False,True,"Close the captured app and finish its capture. Returns checkpoints, package/sources, limitations and a draft between seed and end when both exist and no declare"
+trace_android_references,False,False,True,Trace incoming static using nodes to an exact Android class or selected method overload. A method target may be an external class directly named by DEX invokes:
+trace_application_feature,False,False,False,Trace a typed literal seed through every reachable part of an authenticated JavaScript Application Graph supplied as inline Evidence or exact same-session retai
+trace_call_path,False,False,True,"Resolve start and optional goal symbols or addresses, then trace direct callers or callees. Returns observed edges and a shortest path within the provider-obser"
+trace_dylib_resolution,False,False,False,"Trace how dyld would resolve each Mach-O dylib load for the active Mach-O, or for every executable in the active .app bundle (the main app, XPC services, extens"
+trace_feature,False,False,True,"Search procedure/string inventories for the complete literal query, then query xrefs at matched start addresses. Interior-byte references are not searched; empt"
+trace_javascript_semantics,False,False,False,"Trace static JavaScript data-flow, direct call/return, and closure relations from inline application Evidence or an exact same-session retained reference. Dynam"
+trace_native_ui_action,False,False,True,"Trace one unique compiled UI action, object ID, native symbol or exact function address through authored connections, encoded or symbolized Objective-C handlers"
+trace_native_values,False,False,True,"Trace static value dependencies across resolved calls from one native procedure: high-p-code def-use, constants, operators, memory/branch operations and derived"
+trace_web_module_imports,False,False,True,Resolve native ES imports/re-exports from one script in a local export_web_scripts manifest. Verifies the selected source digest/size and returns source positio
+trace_web_source_location,False,False,True,"Map one generated position in an exported script through a caller-paired local source map, verifying manifest/script/map byte identities. Returns all equal-posi"
+uninstall_adb_package,False,True,True,Request package removal for user 0 (`adb shell pm uninstall --user 0`) without data retention. A device-mutating tool; absent packages report the device's own r
+unload_frida_script,False,False,True,Unload one caller-selected Frida script from a live session. This removes that script's instrumentation from the target.
+unset_bookmark,False,True,False,Remove the bookmark at a mapped hexadecimal address and return whether it is absent. Hopper also permits removing an existing legacy bookmark outside mapped mem
+update_analysis_settings,False,False,False,Atomically set or reset editable runtime defaults for new work. Changes survive target close/open but disappear on REA restart; reset restores launch configurat
+update_unknown,False,False,False,"Append a full-state revision to one tracked question, with immutable mutation Evidence. Requires exact expected_revision; stale writers fail rather than overwri"
+verify_managed_native_boundaries,False,False,False,"Verify managed P/Invoke/native-boundary declarations against authenticated native export or function Evidence, with inline or exact retained sources, without ex"
+verify_reconstruction,False,False,False,"Verify a finite typed behavioral, structural, and visual specification against a canonical Evidence bundle. Pass means every declared claim has complete compara"
+verify_unknown_resolution,True,False,False,"Check a tracked question's current resolution against bundled Evidence, required authority/confidence/environment and revision integrity. Withdrawn and out-of-s"
+xrefs,False,False,True,Return analyzed references to a code or data address. Hopper may default to its current cursor; headless providers such as Ghidra require an explicit address. K
