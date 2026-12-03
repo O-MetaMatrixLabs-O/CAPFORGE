@@ -36,6 +36,11 @@ export class Policy {
     return this.config.grants === "*" || this.config.grants.includes(op.id);
   }
 
+  /** Whether the operator pre-approved this operation (e.g. `--approve <id>`). */
+  isPreApproved(op: Pick<Operation, "id">): boolean {
+    return this.config.preApproved?.includes(op.id) ?? false;
+  }
+
   /** Whether the operation should be visible to a client at all (capability filtering). */
   isVisible(op: Pick<Operation, "id" | "permissions">): boolean {
     return this.isGranted(op) && op.permissions.every((p) => this.config.allowedPermissions.includes(p));
