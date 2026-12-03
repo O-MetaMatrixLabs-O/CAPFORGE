@@ -372,7 +372,7 @@ CAPFORGE starts from a modest, testable claim: that a shared, evidence-carrying 
 - **Funders and sponsors** interested in open agent-infrastructure and software security;
 - **Standards participants** to discuss whether capability-level metadata (permissions, side effects, evidence) belongs in MCP extensions or adjacent specifications.
 
-Contact: MetaMatrix Labs LLC (GitHub organisation `O-MetaMatrixLabs-O`). Repository visibility is private during initial development.
+Contact: MetaMatrix Labs LLC (GitHub personal user account `O-MetaMatrixLabs-O`, not a GitHub organization). Repository visibility is private during initial development.
 
 ---
 

@@ -1,9 +1,9 @@
 # A. CAPFORGE Funding Strategy
 
-**Date:** 2026-11-26 · **Status:** Draft for Matthew's review · Companion: `C-grant-opportunity-report.md`
+**Date:** 2026-11-26 (starting-position facts updated 2026-12-03 for accuracy) · **Status:** Draft for Matthew's review · Companion: `C-grant-opportunity-report.md`
 
 ## 1. Starting position (facts)
-- MetaMatrix Labs LLC, U.S.-based. CAPFORGE is pre-release: private repository, foundation-stage code, **no verified functionality, no users, no revenue, no outside capital**.
+- MetaMatrix Labs LLC, U.S.-based. CAPFORGE is pre-release: private repository, pre-alpha code, **no users, no revenue, no outside capital**. What exists: a local vertical slice for two command-line tools (jq and sqlite3) whose adapter profiles and tests are written by hand; it runs end to end over MCP and REST and is exercised in CI against the real binaries. Not built yet: automatic profile generation, real filesystem/network sandboxing, an MCP client/broker, package signing, and API authentication.
 - Most open-source funds researched require an *established, widely used* project (Sovereign Tech Fund, FLOSS/fund, PESOSE) or a European dimension (NLnet). Those are later-stage options.
 - The best early non-dilutive fit is **NSF SBIR/STTR Phase I** (up to $305,000), which explicitly funds high-risk R&D at U.S. small businesses.
 
