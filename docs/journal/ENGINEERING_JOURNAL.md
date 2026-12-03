@@ -56,6 +56,36 @@ cases, MCP client discovered 3 tools and invoked `jq.eval`, audit chain valid ·
 PR #1, run 45909317827 (2026-11-26 ~17:10 CST): all 4 jobs green — Lint/typecheck/test on Node 22 and Node 24 (runner jq
 1.7, demo 15/15), Forge dashboard build, dependency audit + CycloneDX SBOM artifact.
 
+## 2026-12-02 — sqlite3 adapter (HAR-1 / M2 item a)
+
+**Implemented**
+- Second adapter targeting the real `sqlite3` CLI: intake, inspection (`-version`, `-help`, `.help` with provenance),
+  profile-guided synthesis, sandboxed harness, validation, Capability Package, native MCP, redacted hash-chained audit.
+- New permission class `schema` (CREATE/ALTER). Operations: `sqlite3.version`, `list_tables`, `table_info`, `query` (read),
+  `execute` (write), `schema_change` (schema), `destructive`.
+- Runtime enforcement (not labels only): workspace path confinement; fail-closed SQL classification (ADR-0012); read ops
+  open the database `-readonly` with `PRAGMA query_only=ON`; destructive ops require grant + approval token, proven with
+  an external MCP client on a throwaway DB copy.
+- CI installs sqlite3 if missing and records `sqlite3 -version`. Help parser extended for single-dash long options.
+
+**Decisions** — ADR-0012: lexer + SQLite EXPLAIN opcodes; no regex-only classification; `VACUUM INTO` rejected until
+destination path confinement exists; `schema` as its own approval-required class.
+
+**Rejected** — bundling Debian's GPL-2+ sqlite3 package; importing `better-sqlite3` just for `sqlite3_stmt_readonly`
+(not exposed on `node:sqlite`); treating `DELETE FROM t WHERE 1=1` as destructive (syntactic WHERE only).
+
+**What failed / resolved**
+- `node:sqlite` `prepare("SELECT 1; SELECT 2")` silently keeps the first statement — leftover detection is done by a
+  comment/string-aware splitter *before* any EXPLAIN or execution.
+- sqlite3 was not installed on the dev box; installed 3.46.1 and required the same fallback in CI.
+
+**Incomplete** — automatic profile generation (the sqlite3 profile is hand-written; inspection only gates flags);
+VACUUM INTO; CREATE TRIGGER / VIRTUAL TABLE; general filesystem-write isolation; HTTP API adapter (remaining M2 (a)).
+
+**Derivation measurement** — see `adapters/sqlite3/DERIVATION.md`. This number is intended for honest SBIR targets.
+
+**Next** — HAR-2 (automatic profile generation), HTTP API adapter, SYS-1, RE-1.
+
 ## 2026-12-02 — Dependabot, gitleaks, license confirmation
 
 **Implemented**

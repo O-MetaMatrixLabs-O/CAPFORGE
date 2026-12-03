@@ -2,9 +2,10 @@
  * CAPFORGE Control Plane API. Single process, localhost-only by default (see ADR-0003, THREAT_MODEL.md).
  * No authentication yet: the API must not be exposed beyond the loopback interface (Planned: tokens/OIDC).
  */
-import { readFile } from "node:fs/promises";
+import { mkdir, readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { jqProfile } from "@capforge/adapter-jq";
+import { seedSqliteWorkspace, sqlite3Profile } from "@capforge/adapter-sqlite3";
 import {
   type AdapterProfile,
   type CapabilityMap,
@@ -40,9 +41,10 @@ interface TargetRecord {
   map: CapabilityMap;
   report: ValidationReport;
   packageName?: string;
+  workspaceDir?: string;
 }
 
-const ADAPTERS: Record<string, AdapterProfile> = { jq: jqProfile };
+const ADAPTERS: Record<string, AdapterProfile> = { jq: jqProfile, sqlite3: sqlite3Profile };
 const STATUS_FILE = resolve(import.meta.dirname, "../../../docs/implementation-status.json");
 
 export function configFromEnv(): ServerConfig {
@@ -102,13 +104,20 @@ export async function buildApp(config: ServerConfig): Promise<FastifyInstance> {
       // Intake is restricted to installed adapter profiles: the API never executes arbitrary submitted binaries.
       const profile = ADAPTERS[req.body.adapter];
       if (!profile) throw new CapforgeError("ADAPTER_NOT_FOUND", `no adapter profile named ${req.body.adapter}`);
-      const { map, report } = await forgeLocalCli(profile);
+      const id = newId("tgt");
+      const workspaceDir = join(config.home, "workspaces", id);
+      await mkdir(workspaceDir, { recursive: true });
+      const { map, report } = await forgeLocalCli(profile, {
+        workspaceDir,
+        prepareWorkspace: req.body.adapter === "sqlite3" ? seedSqliteWorkspace : undefined,
+      });
       const rec: TargetRecord = {
-        id: newId("tgt"),
+        id,
         adapter: req.body.adapter,
         createdAt: new Date().toISOString(),
         map,
         report,
+        workspaceDir,
       };
       targets.set(rec.id, rec);
       return reply.status(201).send(summarize(rec));
@@ -185,11 +194,14 @@ export async function buildApp(config: ServerConfig): Promise<FastifyInstance> {
     const cached = harnesses.get(name);
     if (cached) return cached;
     const pkg: LoadedPackage = await registry.get(name);
+    const workspaceDir = join(config.home, "workspaces", name);
+    await mkdir(workspaceDir, { recursive: true });
     const harness = new Harness({
       map: pkg.map,
       policy: new Policy({ grants: "*", allowedPermissions: config.restAllowedPermissions }),
       audit,
       artifactDir: join(config.home, "artifacts", name),
+      workspaceDir,
     });
     harnesses.set(name, harness);
     return harness;

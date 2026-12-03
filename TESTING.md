@@ -24,3 +24,10 @@ argv/schema boundaries, mutation testing, performance baselines, Windows/macOS r
 ## Last local run (2026-11-26, Node 24.22.1, jq 1.7)
 
 See the engineering journal for the recorded output; CI results are on the pull request.
+
+## sqlite3 adapter
+
+Tests in `packages/engine/src/sql-classify.test.ts`, `workspace-path.test.ts`, `sqlite3-adapter.test.ts` and
+`tests/integration/mcp-sqlite3.test.ts` require a real `sqlite3` binary on PATH (CI installs it when missing).
+Destructive MCP tests copy `demo.db` into a throwaway workspace and do not mutate the forged seed used by read tests.
+

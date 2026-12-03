@@ -10,7 +10,7 @@ harness methodology (inspired by [CLI-Anything](https://github.com/HKUDS/CLI-Any
 
 ## What works today (verified in CI against a real application)
 
-The first-milestone vertical slice runs end to end on **jq** (MIT):
+The first-milestone vertical slice runs end to end on **jq** (MIT). A second adapter, **sqlite3**, extends the same pipeline with workspace-confined databases and fail-closed SQL classification (read / write / schema / destructive), including grant-and-approval gating for destructive operations:
 
 1. **Intake** — `jq` is resolved to an absolute path and pinned by sha256.
 2. **Inspection** — `--version` and `--help` run in the sandbox; 28 options are parsed into evidence with provenance.
@@ -25,7 +25,7 @@ The first-milestone vertical slice runs end to end on **jq** (MIT):
 ```bash
 pnpm install
 pnpm demo          # runs steps 1–9 and prints each artifact
-pnpm test          # 46 tests, including the external-client MCP acceptance test
+pnpm test          # unit, integration, and external-client MCP tests (jq and sqlite3)
 ```
 
 Everything else in the mandate is tracked honestly in the [implementation status matrix](docs/IMPLEMENTATION_STATUS.md)
@@ -49,7 +49,7 @@ Client configuration (stdio), e.g. for Claude Desktop / Cursor:
 ```
 
 Defaults are least-privilege: only operations needing no approval are granted, only the `read` class is allowed.
-`--grant`, `--allow read,write` and `--approve <op>` widen this explicitly.
+`--grant`, `--allow read,write`, `--approve <op>` and `--workspace <dir>` (required for sqlite3 database paths) widen this explicitly.
 
 ## Repository map
 
@@ -62,6 +62,7 @@ Defaults are least-privilege: only operations needing no approval are granted, o
 | `apps/server` | Control | Fastify API (localhost-only) |
 | `apps/forge` | Control | Next.js dashboard (live data only) |
 | `adapters/jq` | — | jq adapter profile (first target) |
+| `adapters/sqlite3` | — | sqlite3 adapter profile (HAR-1 / M2) |
 | `engines/`, `workers/` | — | REA engine provider and isolated workers (Planned; READMEs describe contracts) |
 | `specs/` | — | specification, package format, execution contracts, MCP integration |
 | `docs/` | — | architecture, ADRs, research, security, whitepaper, business, funding, journal |

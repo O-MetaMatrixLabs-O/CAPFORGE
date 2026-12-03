@@ -21,7 +21,7 @@ IDs are stable; convert to GitHub issues when the team grows.
 - RE-3 Target-kind detection (ELF/PE/Mach-O/APK/OCI/source repo) feeding engine selection.
 
 ## Harness generation (`adapters/`, `packages/engine/src/synthesize.ts`)
-- HAR-1 sqlite3 adapter (read/write/destructive on a scratch database; destructive gating end to end).
+- HAR-1 ~~sqlite3 adapter (read/write/destructive on a scratch database; destructive gating end to end).~~ Done — see `adapters/sqlite3`, ADR-0012.
 - HAR-2 Automatic profile generation from help/man for ≥ 3 CLIs; measure validation pass rate.
 - HAR-3 Validation case generation (property-based where possible).
 

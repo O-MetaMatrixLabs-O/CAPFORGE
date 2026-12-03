@@ -28,8 +28,13 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
           cache: pnpm
-      - name: Ensure vertical-slice target (jq) is installed
-        run: command -v jq || (sudo apt-get update && sudo apt-get install -y jq); jq --version
+      - name: Ensure target CLIs (jq, sqlite3) are installed
+        run: |
+          set -euo pipefail
+          command -v jq || (sudo apt-get update && sudo apt-get install -y jq)
+          command -v sqlite3 || (sudo apt-get update && sudo apt-get install -y sqlite3)
+          echo "jq: $(jq --version)"
+          echo "sqlite3: $(sqlite3 -version)"
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
       - run: pnpm typecheck

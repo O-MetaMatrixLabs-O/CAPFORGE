@@ -7,6 +7,8 @@ export * from "./intake.ts";
 export * from "./interfaces.ts";
 export * from "./policy.ts";
 export * from "./sandbox.ts";
+export * from "./sql-classify.ts";
 export * from "./synthesize.ts";
 export * from "./util.ts";
 export * from "./validate.ts";
+export * from "./workspace-path.ts";

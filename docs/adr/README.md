@@ -16,3 +16,4 @@ records are marked and linked. New ADRs start from [template.md](template.md).
 | [0009](0009-declarative-harness.md) | Harnesses are declarative operation specs interpreted by one runtime | Accepted |
 | [0010](0010-audit-log.md) | Hash-chained JSONL audit log with digests, not payloads | Accepted |
 | [0011](0011-no-build-step-type-stripping.md) | Run TypeScript sources directly via Node type stripping | Accepted |
+| [0012](0012-sql-statement-classification.md) | Fail-closed SQL statement classification for sqlite3 | Accepted |

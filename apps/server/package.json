@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@capforge/adapter-jq": "workspace:*",
+    "@capforge/adapter-sqlite3": "workspace:*",
     "@capforge/capability-spec": "workspace:*",
     "@capforge/engine": "workspace:*",
     "@capforge/registry": "workspace:*",

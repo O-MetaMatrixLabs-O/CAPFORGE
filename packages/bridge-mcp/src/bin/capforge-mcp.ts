@@ -3,7 +3,7 @@
  * capforge-mcp — serve a CAPFORGE capability package over MCP stdio.
  *
  *   node packages/bridge-mcp/src/bin/capforge-mcp.ts --package <dir> [--grant a,b|*] [--allow read,write]
- *        [--approve op] [--audit file.jsonl] [--artifacts dir] [--principal name]
+ *        [--approve op] [--audit file.jsonl] [--artifacts dir] [--workspace dir] [--principal name]
  *
  * Defaults are least-privilege: only operations that need no approval are granted, only the `read`
  * permission class is allowed, nothing is pre-approved. stdout is the protocol channel; logs go to stderr.
@@ -23,6 +23,7 @@ const { values } = parseArgs({
     approve: { type: "string", default: "" },
     audit: { type: "string", default: ".capforge/audit/mcp.jsonl" },
     artifacts: { type: "string", default: ".capforge/artifacts" },
+    workspace: { type: "string" },
     principal: { type: "string", default: "mcp:stdio" },
   },
   strict: true,
@@ -56,6 +57,7 @@ const harness = new Harness({
   policy,
   audit: new JsonlAuditLog(resolve(values.audit)),
   artifactDir: resolve(values.artifacts),
+  ...(values.workspace ? { workspaceDir: resolve(values.workspace) } : {}),
 });
 
 serveStdio(() => createCapabilityMcpServer({ harness, principal: values.principal, packageInfo: pkg.manifest }));

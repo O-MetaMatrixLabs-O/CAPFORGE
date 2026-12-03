@@ -37,11 +37,14 @@ export function synthesizeCapabilityMap(report: InspectionReport, profile: Adapt
       continue;
     }
     const { requiresOptions, ...rest } = tpl;
+    const extraProbeIds = report.evidence
+      .map((e) => e.id)
+      .filter((id) => id.startsWith("ev:") && !id.includes("#") && id !== "ev:version" && id !== "ev:help");
     operations.push({
       ...rest,
       status: "inferred",
       confidence: 0.6,
-      evidence: ["ev:version", "ev:help", ...requiresOptions.map((f) => byFlag.get(f) as string)],
+      evidence: ["ev:version", "ev:help", ...extraProbeIds, ...requiresOptions.map((f) => byFlag.get(f) as string)],
       compatibility: {
         testedVersions: [],
         versionRange: profile.target.versionRange,

@@ -70,6 +70,32 @@
           "required": [
             "args"
           ]
+        },
+        "additional": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9-]*$"
+              },
+              "args": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "summary": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "args",
+              "summary"
+            ]
+          }
         }
       },
       "required": [
@@ -100,6 +126,7 @@
               "enum": [
                 "read",
                 "write",
+                "schema",
                 "execute",
                 "network",
                 "administrative",
@@ -217,6 +244,27 @@
                         "name",
                         "flag"
                       ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "const": "sql-ident"
+                        },
+                        "name": {
+                          "type": "string",
+                          "pattern": "^[a-zA-Z][a-zA-Z0-9_]*$"
+                        },
+                        "template": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "name",
+                        "template"
+                      ]
                     }
                   ]
                 }
@@ -332,6 +380,26 @@
                       "trueCodes",
                       "falseCodes"
                     ]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "mode": {
+                        "type": "string",
+                        "const": "json"
+                      },
+                      "empty": {
+                        "default": "results-empty",
+                        "type": "string",
+                        "enum": [
+                          "results-empty",
+                          "ok"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "mode"
+                    ]
                   }
                 ]
               },
@@ -397,6 +465,56 @@
                   "timeoutMs",
                   "maxOutputBytes"
                 ]
+              },
+              "guards": {
+                "type": "object",
+                "properties": {
+                  "workspacePath": {
+                    "type": "object",
+                    "properties": {
+                      "input": {
+                        "type": "string",
+                        "pattern": "^[a-zA-Z][a-zA-Z0-9_]*$"
+                      },
+                      "mustExist": {
+                        "default": true,
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "input"
+                    ]
+                  },
+                  "sql": {
+                    "type": "object",
+                    "properties": {
+                      "input": {
+                        "type": "string",
+                        "pattern": "^[a-zA-Z][a-zA-Z0-9_]*$"
+                      },
+                      "allowedClasses": {
+                        "minItems": 1,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "enum": [
+                            "read",
+                            "write",
+                            "schema",
+                            "execute",
+                            "network",
+                            "administrative",
+                            "destructive"
+                          ]
+                        }
+                      }
+                    },
+                    "required": [
+                      "input",
+                      "allowedClasses"
+                    ]
+                  }
+                }
               }
             },
             "required": [

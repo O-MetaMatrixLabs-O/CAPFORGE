@@ -11,7 +11,9 @@ import { Ajv2020 } from "ajv/dist/2020.js";
 import type { AuditSink } from "./audit.ts";
 import { type ExecutionProvider, processExecutionProvider } from "./interfaces.ts";
 import type { Policy } from "./policy.ts";
+import { assertAllowedSqlClass, classifySql } from "./sql-classify.ts";
 import { CapforgeError, canonicalJson, sha256, sha256File } from "./util.ts";
+import { resolveWorkspaceFile } from "./workspace-path.ts";
 
 export interface InvocationContext {
   principal: string;
@@ -32,6 +34,11 @@ export interface HarnessOptions {
   artifactDir?: string;
   /** Isolation strategy. Default: process sandbox (ADR-0007). */
   executionProvider?: ExecutionProvider;
+  /**
+   * Allow-listed directory for operation path inputs (sqlite3 database files, etc.).
+   * Required when an operation declares `execution.guards.workspacePath`.
+   */
+  workspaceDir?: string;
 }
 
 const ARTIFACT_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
@@ -42,6 +49,7 @@ export class Harness {
   readonly policy: Policy;
   private readonly audit: AuditSink;
   private readonly artifactDir: string | undefined;
+  private readonly workspaceDir: string | undefined;
   private readonly provider: ExecutionProvider;
   private readonly ajv = new Ajv2020({ allErrors: true, strict: false });
   private readonly validators = new Map<string, { input: ValidateFunction; output: ValidateFunction }>();
@@ -52,6 +60,7 @@ export class Harness {
     this.policy = opts.policy;
     this.audit = opts.audit;
     this.artifactDir = opts.artifactDir;
+    this.workspaceDir = opts.workspaceDir;
     this.provider = opts.executionProvider ?? processExecutionProvider;
     for (const op of this.map.operations) {
       this.validators.set(op.id, { input: this.ajv.compile(op.input), output: this.ajv.compile(op.output) });
@@ -111,12 +120,19 @@ export class Harness {
     if (!v?.input(input)) {
       return fail("INVALID_INPUT", `input does not match schema: ${this.ajv.errorsText(v?.input.errors)}`);
     }
-    const args = input as Record<string, unknown>;
+    let args = input as Record<string, unknown>;
 
     try {
       await this.verifyExecutable();
     } catch (e) {
       return fail("TARGET_INTEGRITY", e instanceof Error ? e.message : String(e));
+    }
+
+    try {
+      args = await this.applyGuards(op.execution, args);
+    } catch (e) {
+      const code = e instanceof CapforgeError ? e.code : "INVALID_INPUT";
+      return fail(code, e instanceof Error ? e.message : String(e), { denied: code.endsWith("DENIED") });
     }
 
     let argv: string[];
@@ -170,6 +186,19 @@ export class Harness {
             `stdout is not newline-delimited JSON: ${(e as Error).message}`,
             procOutcome,
           );
+        }
+      } else if (r.mode === "json") {
+        const text = res.stdout.trim();
+        if (!text) {
+          output = r.empty === "ok" ? { ok: true } : { results: [] };
+        } else {
+          try {
+            const parsed: unknown = JSON.parse(text);
+            output = Array.isArray(parsed) ? { results: parsed } : { results: [parsed] };
+            if (r.empty === "ok") output = { ok: true, ...output };
+          } catch (e) {
+            return fail("OUTPUT_PARSE_ERROR", `stdout is not JSON: ${(e as Error).message}`, procOutcome);
+          }
         }
       } else {
         const text = res.stdout.trim();
@@ -238,6 +267,33 @@ export class Harness {
     if (!ok) throw new Error(`executable hash mismatch: expected ${executableSha256}, found ${actual}`);
   }
 
+  private async applyGuards(exec: CliExecution, input: Record<string, unknown>): Promise<Record<string, unknown>> {
+    const guards = exec.guards;
+    if (!guards) return input;
+    const next = { ...input };
+    if (guards.workspacePath) {
+      if (!this.workspaceDir) {
+        throw new CapforgeError("WORKSPACE_REQUIRED", "this operation requires a workspace directory");
+      }
+      const raw = next[guards.workspacePath.input];
+      if (typeof raw !== "string") throw new CapforgeError("INVALID_INPUT", "database path must be a string");
+      next[guards.workspacePath.input] = resolveWorkspaceFile(this.workspaceDir, raw, {
+        mustExist: guards.workspacePath.mustExist,
+      });
+    }
+    if (guards.sql) {
+      const raw = next[guards.sql.input];
+      if (typeof raw !== "string") throw new CapforgeError("INVALID_INPUT", "SQL statement must be a string");
+      const databasePath = guards.workspacePath ? String(next[guards.workspacePath.input]) : undefined;
+      const classification = await classifySql(raw, {
+        databasePath,
+        executable: this.map.target.executablePath,
+      });
+      assertAllowedSqlClass(classification, guards.sql.allowedClasses);
+    }
+    return next;
+  }
+
   private async writeArtifact(name: string, content: Record<string, unknown>) {
     if (!this.artifactDir) throw new CapforgeError("SINK_UNAVAILABLE", "no artifact directory configured");
     if (!ARTIFACT_NAME.test(name) || name.includes(".."))
@@ -302,6 +358,15 @@ export function buildArgvWithRedaction(
           lit(k);
           secret(`input:${t.name}.${k}`, val);
         }
+        break;
+      }
+      case "sql-ident": {
+        const v = input[t.name];
+        if (typeof v !== "string" || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(v)) {
+          throw new Error(`input ${t.name} must be a SQL identifier`);
+        }
+        const quoted = `"${v.replaceAll('"', '""')}"`;
+        secret(`input:${t.name}`, t.template.replace("{}", quoted));
         break;
       }
     }
