@@ -91,7 +91,7 @@ On the set \(C\) of generator-emitted operations that gold also marks should-exp
 
 | Measure | Value |
 | --- | --- |
-| Hand-authored jq cases | **15/15 passed** (not a generator score) |
+| Hand-authored jq cases | **16/16 passed** (not a generator score) |
 | Hand-authored sqlite3 cases at `e8fe322` | **17/17 passed** (not a generator score) |
 | Generator unedited pass rate | **not yet measured** |
 | False-verified rate | **not yet measured** |

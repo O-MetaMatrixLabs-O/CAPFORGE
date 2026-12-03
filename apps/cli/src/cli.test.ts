@@ -67,11 +67,16 @@ describe("errors and exit codes", () => {
       "SANDBOX_UNAVAILABLE",
       "SANDBOX_FAILED",
       "DOCTOR_FAILED",
+      "INTAKE_NOT_FOUND",
+      "AUDIT_UNWRITABLE",
+      "STATE_UNWRITABLE",
     ]) {
       expect(exitCodeFor(code), code).toBe(3);
     }
-    for (const code of ["PACKAGE_NOT_FOUND", "TARGET_UNSUPPORTED"]) expect(exitCodeFor(code), code).toBe(4);
-    for (const code of ["VALIDATION_FAILED", "DEMO_FAILED"]) expect(exitCodeFor(code), code).toBe(5);
+    for (const code of ["PACKAGE_NOT_FOUND", "REGISTRY_NOT_FOUND", "TARGET_UNSUPPORTED"])
+      expect(exitCodeFor(code), code).toBe(4);
+    for (const code of ["VALIDATION_FAILED", "PACKAGE_INTEGRITY", "DEMO_FAILED"])
+      expect(exitCodeFor(code), code).toBe(5);
     expect(exitCodeFor("SOMETHING_UNEXPECTED")).toBe(1);
   });
 

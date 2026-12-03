@@ -2,6 +2,28 @@
 
 Newest first. Each entry: what was done, why, alternatives rejected, what failed and how it was resolved, what is incomplete, next.
 
+## 2026-12-03 — One-command experience: `capforge` CLI, two-target demo, first real Windows run
+
+**Implemented** (branch `feat/capforge-cli`, PR #8; Windows prioritised over macOS per the owner)
+- `apps/cli`: `doctor`, `forge`, `serve`, `mcp-config`, `list`, `inspect`, `demo` on Node's `util.parseArgs` (no new dependency); coded errors with documented exit codes, `--debug` for stack traces, a preflight that refuses early with the fix (Node version, sandbox). `capforge-mcp` and `capforge serve` share one server runner.
+- `capforge demo` (also `pnpm demo`) runs jq and sqlite3 end to end and checks 10 things, including that DROP TABLE through the read tool is refused and the audit chain verifies. It owns `<home>/demo` and recreates it each run, so repeated runs print the same result.
+- Windows: path/executable/env handling, reserved names, CRLF, `.gitattributes`; a `windows-latest` CI job with the sandbox explicitly off. ADR-0014 records Windows isolation research (AppContainer, Job Objects, Windows Sandbox, WSL2). Nothing was built or prototyped.
+
+**What failed and how it was resolved** (the Windows run found real bugs; none were visible on Linux)
+- First Windows run: 62 failed tests. One cause explained most: `loadPackage` compared `relative()` paths (backslashes) with the forward-slash keys in `checksums.json`, so no package could load. Fixed by normalising keys to `/`. The rest: CRLF help output defeated the option regexes; tests used POSIX binaries and POSIX path expectations.
+- A timeout hung 30 s on Windows: Chocolatey's `jq.exe` is a shim that launches the real program, `kill()` ended only the shim and the orphan held the pipes. Now `taskkill /T /F`. A temporary diagnostic workflow (removed) confirmed the real `sqlite3.exe` and its shim behave the same.
+- **`sqlite3.query` silently returned `[]`** on the runner (sqlite3 3.54.1; Linux CI had 3.46.1). With `-bail`, 3.54 runs a SQL `-cmd` and then skips the statement argument, exit 0. Reproduced on Linux with the official 3.54.1 binary. The validation cases caught it, which is what they are for. The `-cmd "PRAGMA query_only=ON"` was removed; `-readonly` is the enforcement. The suite now passes against 3.46.1 and 3.54.1.
+- The jq "environment is minimal" case failed on Windows: the OS adds `HOMEDRIVE`, `HOMEPATH`, `LOGONSERVER`, `SYSTEMDRIVE`, `USERDOMAIN`, `USERNAME`, `WINDIR` to any child with a minimal environment (a plain Node child showed the same). They are allowed explicitly in the case; they are names, not secrets, but `USERNAME`/`LOGONSERVER` do tell the target who is logged in.
+- Pushing a branch does not start CI here (workflows run on `pull_request` and `main`), and my first push had a broken workflow file (`name:` values containing `: `) that Biome caught only afterwards; I opened a draft PR to get Windows feedback and fixed the file.
+
+**Alternatives rejected**: a CLI framework (commander/yargs: new dependency for little gain); shelling out for the demo (kept in-process MCP client over a real stdio subprocess instead); faking a Windows sandbox with a Job Object alone (limits only, no isolation: would overclaim).
+
+**Verified vs not**
+- Verified on a real Windows runner (GitHub `windows-latest`, Node 24, jq 1.8.2 and sqlite3 3.54.1 from Chocolatey): lint, typecheck, 389 tests (32 skipped by design: the Linux-only sandbox suites), `capforge --help`, `doctor`, `demo --no-sandbox` (10/10), `forge jq --no-sandbox`, `mcp-config`.
+- Not verified: Node 22 on Windows, a real user's Windows machine, PowerShell/cmd quirks beyond CI, Claude Desktop or Cursor launching the generated config, macOS, ARM.
+
+**Incomplete / next**: Windows sandbox (research only); `rebind` for moving a package to another machine; generic discovery (only jq and sqlite3 are supported); npm distribution; a pinned `.exe` that is a Chocolatey shim hashes the shim, not the real tool (documented in ADR-0014); coverage of `serve.ts` only happens in subprocess tests, so the measured number dropped (89.9% lines vs 91.3%).
+
 ## 2026-12-03 — Sandbox milestone: bubblewrap for every target process
 
 **Implemented** (branch `feat/sandbox-bwrap`, ADR-0013)

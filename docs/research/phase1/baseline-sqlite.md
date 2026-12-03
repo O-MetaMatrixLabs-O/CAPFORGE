@@ -71,7 +71,7 @@ Parser gaps for the 3 unparsed help lines: `--` (end-of-options delimiter), `-A 
 | Observed (parsed) CLI options | **28** | Unparsed: `--slurpfile name file` (heuristic RE-2) and `--` (end-of-options) |
 | Generated operations | **0** | |
 | Manually implemented operations | **4** | `jq.version`, `jq.eval`, `jq.validate_json`, `jq.eval_to_artifact` |
-| Hand-authored validation cases | **15** | 15/15 passed |
+| Hand-authored validation cases | **16** | 16/16 passed |
 | Default MCP-visible tools | **3** | The `read` operations; `jq.eval_to_artifact` is `write` and hidden without grant + approval |
 
 ## How to regenerate every number

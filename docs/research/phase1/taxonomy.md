@@ -65,7 +65,7 @@ The 7 operations are a *designed, hand-written subset* of what a person might ev
 | Candidate operations | n/a (0 artifacts) | Stage not implemented |
 | Generated operations | **0** | |
 | Manually implemented operations | **4** | `adapters/jq/src/index.ts` |
-| Validated capabilities | **4** | 15/15 cases passed; all 4 `verified` |
+| Validated capabilities | **4** | 16/16 cases passed; all 4 `verified` |
 | Exposed MCP tools (default least privilege) | **3** | `read` only |
 
 | Operation | Declared class | Validation cases | Default MCP visibility |

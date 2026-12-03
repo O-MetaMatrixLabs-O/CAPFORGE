@@ -7,8 +7,8 @@ bind to loopback (enforced by `apps/server/src/main.ts`).
 
 | Mode | How | Notes |
 | --- | --- | --- |
-| Local workstation (Linux, macOS) | `pnpm install && pnpm server` (+ `pnpm forge:build && pnpm --filter @capforge/forge start`) | Linux: bubblewrap OS sandbox required (`apt install bubblewrap`); macOS has no sandbox and refuses target calls unless `CAPFORGE_SANDBOX=off` |
-| MCP stdio server for an agent | `node packages/bridge-mcp/src/bin/capforge-mcp.ts --package <dir>` | Launched by the MCP client; no network listener |
+| Local workstation (Linux; Windows and macOS without a sandbox) | `pnpm install && pnpm server` (+ `pnpm forge:build && pnpm --filter @capforge/forge start`) | Linux: bubblewrap OS sandbox required (`apt install bubblewrap`); Windows and macOS have no sandbox and refuse target calls unless `--no-sandbox` / `CAPFORGE_SANDBOX=off` (Windows CI runs that way; see `docs/cli/README.md`) |
+| MCP stdio server for an agent | `capforge serve <package>` (config via `capforge mcp-config <package>`); `node packages/bridge-mcp/src/bin/capforge-mcp.ts --package <dir>` is the same server | Launched by the MCP client; no network listener |
 | Raspberry Pi (arm64) | Same as Linux; Node 24 ships arm64 builds | **Not yet tested on hardware** |
 
 ## Planned (not implemented)

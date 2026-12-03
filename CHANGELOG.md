@@ -4,6 +4,27 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ## [Unreleased]
 
+### Added (one-command experience, 2026-12-03, PR #8)
+- **`capforge` CLI** (`apps/cli`, no new dependencies): `doctor`, `forge <jq|sqlite3>`, `serve`, `mcp-config`, `list`, `inspect`, `demo`, with real `--help` for every command. Friendly errors (`capforge: CODE: message` + hints, no stack trace unless `--debug`), documented exit codes 0-5, startup preflight (Node version, sandbox) with actionable messages. Reference: `docs/cli/README.md`.
+- `capforge doctor` diagnoses the Linux sandbox (bubblewrap, `prlimit`, a real self-test, and exact fixes when user namespaces are blocked) and on Windows/macOS says the sandbox is unavailable and how `--no-sandbox` works.
+- `capforge mcp-config` prints Claude Desktop / Cursor / VS Code configuration with absolute paths (Windows backslashes and spaces are JSON-escaped; no shell involved). `--no-sandbox` is added only on request and warned about.
+- `capforge demo` / `pnpm demo`: jq and sqlite3 end to end (discover, validate, package, serve over MCP stdio, call through a real MCP client, audit-chain check), idempotent, 10 checks. Replaces `scripts/demo-vertical-slice.ts`.
+- `capforge-mcp` and `capforge serve` share `runMcpServe` (`packages/bridge-mcp/src/serve.ts`): coded, friendly errors instead of stack traces.
+- Windows CI job (`windows-latest`): lint, typecheck, the platform-independent tests, CLI smoke, `demo --no-sandbox`, `mcp-config`, with the sandbox explicitly off. Linux CI also runs the CLI smoke and the new demo.
+- ADR-0014: Windows sandbox research (AppContainer, Job Objects, Windows Sandbox, WSL2). Research only; nothing implemented.
+- New tests: CLI unit and command tests, CLI end to end (`tests/integration/cli-e2e.test.ts`), Windows path and reserved-name tests, a portable-registry test.
+
+### Fixed (found by the first real Windows run)
+- Package integrity check compared `documentation\README.md` with the forward-slash keys in `checksums.json`: every package failed to load on Windows. File keys are now normalised to `/`.
+- Help parsing failed on CRLF output (`.` does not match `\r`), so no options were observed on Windows.
+- A timeout did not end Windows "shim" executables (Chocolatey installs a shim that starts the real tool): the real process kept the output pipes open. Timeouts and output-cap kills now use `taskkill /T /F` on Windows.
+- **sqlite3 3.54 returned `[]` with exit 0 for `sqlite3.query`.** With `-bail`, sqlite3 3.54 runs the first SQL `-cmd` and silently skips the statement argument. The adapter passed `-cmd "PRAGMA query_only=ON"`; it was removed (read-only enforcement is `-readonly`; the `.explain off` dot-command is unaffected). Found because the validation cases failed on the Windows runner (sqlite3 3.54.1) and reproduced on Linux with the same version; Linux CI had 3.46.1. A regression test asserts no SQL goes through `-cmd`. Adapter version 0.1.1.
+- jq `eval` with no `input` returned `[]`: it now fails with `INPUT_REQUIRED` unless `nullInput` is true (audit leftover). jq adapter 0.1.1.
+- Executable intake on Windows: `.exe`/`.com` lookup (no `.cmd`/`.bat`: they need a shell), `SystemRoot`-based minimal environment, reserved device names and trailing dots rejected in workspace paths, `.gitattributes` forces LF.
+- Registry index stores package paths relative to the registry root (old absolute indexes are still read), so a registry directory can be moved. The executable pin inside a package is still per machine (no `rebind` yet).
+- Tests that used POSIX tools (`/bin/echo`, `/usr/bin/env`) now use the Node binary or are Linux-only by design.
+- Stale "15 cases" figures for jq updated to 16; `sqlite3.query` descriptions and ADR-0012 no longer claim `PRAGMA query_only=ON`.
+
 ### Security (sandbox milestone, 2026-12-03, ADR-0013)
 - **OS sandbox for every target process.** On Linux, inspection probes, tool calls and the SQL `EXPLAIN` probe run inside bubblewrap: an empty root with only the executable and its ELF interpreter/libraries bound read-only (resolved by parsing ELF headers, never by running `ldd`), private `/proc`, minimal `/dev`, a 64 MiB tmpfs `/tmp`; user/mount/pid/ipc/uts/cgroup/network namespaces; `--disable-userns`, `--cap-drop ALL`, `--new-session`, `--die-with-parent`, `--clearenv`; a seccomp-BPF denylist of 51 syscalls (EPERM; x32 and foreign architectures refused); `prlimit` inside the sandbox for address space, CPU seconds, 64 open files, no core dumps and 32 processes.
 - Per-call policy from the permission class: the workspace is mounted only for workspace-guarded operations, read-only unless the operation is write/schema/administrative/destructive (which run only after policy and approval). Network only for the `network` class.
