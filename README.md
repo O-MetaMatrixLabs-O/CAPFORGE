@@ -80,9 +80,24 @@ been run on ARM hardware. Install with `sudo apt install bubblewrap`; see [DEVEL
 Everything else in the mandate is tracked honestly in the [implementation status matrix](docs/IMPLEMENTATION_STATUS.md)
 (also served at `GET /api/status` and shown in the dashboard). Most of the platform is **Planned**.
 
+## The dashboard
+
+A read-only view of what is on your machine: **Overview** (health, sandbox, packages, recent calls, environment checks),
+**Packages** (search, permission classes, validation, binary pin, one page per package with every operation and its
+schemas), **Activity** (every call with outcome, permission class and sandbox, filters, and a hash-chain verdict that
+turns red if a log was edited) and **Status** (what is built and what is only planned). It cannot run a tool or approve
+anything; the `capforge` command does that. Everything it shows comes from the local API; when the API is down it says so
+instead of showing numbers. Empty pages tell you the command to run.
+
+```bash
+pnpm capforge forge jq     # the CLI and the API share one state directory (~/.capforge/cli)
+pnpm server                # API on 127.0.0.1:4317
+pnpm forge:dev             # dashboard on http://127.0.0.1:3000 (loopback only, no login: do not expose it)
+```
+
 ![Forge Overview](docs/assets/forge-overview.png)
 
-*Screenshot captured 2026-11-26 from an earlier build; it has **not** been refreshed. It shows 1 package and 2 audit rows, and the status counts have changed since. The live dashboard (`pnpm server` + `pnpm forge:dev`) is the reference.*
+*Screenshot captured 2026-12-03 with Playwright from this build, against a state directory seeded by `e2e/seed.ts` (real jq package, real calls, bubblewrap on Linux). More: [packages](docs/assets/forge-packages.png), [package detail](docs/assets/forge-package-detail.png), [activity](docs/assets/forge-activity.png), [status](docs/assets/forge-status.png), [empty install](docs/assets/forge-empty.png), [tampered log](docs/assets/forge-tampered.png), [API down](docs/assets/forge-api-down.png). Verified in a real browser on Linux only; the Windows CI job builds and tests the code but does not run a browser.*
 
 ## Use a package from an MCP client
 

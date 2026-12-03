@@ -141,6 +141,22 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm forge:build
+      - name: Install Chromium for the dashboard end-to-end tests
+        run: npx playwright install --with-deps chromium
+      - name: Dashboard end-to-end tests (Playwright, real API and jq, sandbox off - tests the UI, not isolation)
+        run: |
+          command -v jq || (sudo apt-get update && sudo apt-get install -y jq)
+          pnpm test:e2e
+        env:
+          CAPFORGE_SANDBOX: "off"
+          CI: "true"
+      - name: Playwright traces on failure
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-traces
+          path: test-results
+          if-no-files-found: ignore
 
   supply-chain:
     name: Dependency audit + SBOM

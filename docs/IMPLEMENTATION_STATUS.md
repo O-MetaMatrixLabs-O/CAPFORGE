@@ -75,8 +75,11 @@ Last updated: 2026-12-03. The same data is served live at `GET /api/status` and 
 | Control plane | Bad JSON, wrong content type, oversized body and unknown routes return 400/415/413/404 with stable error codes | **Tested** | `apps/server/src/errors.test.ts` |
 | Control plane | API authentication / multi-user | **Planned** | — |
 | Control plane | Database (SQLite/PostgreSQL via Drizzle) | **Deferred** | `docs/adr/0004-persistence.md` |
-| Dashboard | Forge Overview (real data from API) | **Implemented** | `apps/forge` |
-| Dashboard | Target Discovery, RE Workspace, Harness Workspace, Graph Explorer, MCP Gateway, Registry UI, Execution Monitor, Security Center, Package Mgmt, Settings | **Planned** | `apps/forge` |
+| Dashboard | Overview, Packages (+ package detail), Activity (audit log with hash-chain verdict, filters) and Status pages: read-only, real data from the API, honest empty/error states, CSP + security headers, favicon, keyboard focus | **Tested** | `apps/forge, e2e/` |
+| Dashboard | Dashboard end-to-end tests (Playwright, Chromium on Linux CI): every page, empty / tampered-log / API-down states, headers, layout widths | **Tested** | `e2e/, .github/workflows/ci.yml` |
+| Dashboard | Browser verification on Windows and macOS (the dashboard is built and unit-tested there but no browser test runs) | **Planned** | — |
+| Dashboard | Target Discovery, RE Workspace, Harness Workspace, Graph Explorer, MCP Gateway manager, Security Center, Package management (install/remove), Settings (listed collapsed as Planned; no backend yet) | **Planned** | `apps/forge` |
+| Dashboard | Running a tool or approving a call from the UI (there is no approval flow; the dashboard is read-only) | **Planned** | — |
 | Integrations | EIDOLON adapter | **Planned** | — |
 | Research | NSF SBIR Phase I research design (discovery vs capability generation) | **In research** | `docs/research/phase1/` |
 | CLI | `capforge` command: doctor, forge (jq, sqlite3), serve, mcp-config, list, inspect, demo; friendly errors, documented exit codes | **Verified** | `apps/cli, docs/cli/README.md` |

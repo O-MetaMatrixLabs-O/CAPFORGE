@@ -3,10 +3,12 @@
  *
  * jq programs can reach the host filesystem through the module system: `import "x" as $d {search:"/dir"}`
  * reads any readable `.json` file, `include` / `import "x" as m` load any readable `.jq` file, and
- * `modulemeta` / `get_search_list` expose and walk the module search path. The process sandbox does not
- * isolate filesystem reads yet (ADR-0007), so an operation classified `read` and described as "pure
- * computation" must not be able to use them. This guard rejects a filter that uses any of those
- * identifiers outside string literals; string contents are data and stay unrestricted.
+ * `modulemeta` / `get_search_list` expose and walk the module search path. On 64-bit Linux the OS
+ * sandbox (bubblewrap, ADR-0013) already hides the host filesystem from jq, but this guard stays as
+ * defense in depth, and it is the only filesystem protection when the sandbox is off (`--no-sandbox`
+ * / `CAPFORGE_SANDBOX=off`) or on Windows and macOS, where there is no OS sandbox yet. This guard
+ * rejects a filter that uses any of those identifiers outside string literals; string contents are
+ * data and stay unrestricted.
  *
  * The scanner is deliberately conservative:
  *  - strings (including `\( ... )` interpolation, which is scanned as code) are skipped correctly;
@@ -78,7 +80,7 @@ export function assertSafeJqFilter(filter: string): void {
       if (JQ_DENIED_IDENTIFIERS.includes(word)) {
         deny(
           `jq '${word}' is not available: modules, search paths and file-name builtins are blocked ` +
-            `because the sandbox does not yet isolate filesystem reads`,
+            `as defense in depth on top of the OS sandbox, and as the only protection when the sandbox is off`,
         );
       }
       i = j;

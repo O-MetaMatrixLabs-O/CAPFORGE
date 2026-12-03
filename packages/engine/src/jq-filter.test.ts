@@ -135,4 +135,14 @@ describe("jq.eval and jq.eval_to_artifact against real jq", () => {
       expect(op?.execution.guards?.jqFilter).toEqual({ input: "filter" });
     }
   });
+
+  it("explains the guard as defense in depth, not as a missing sandbox", async () => {
+    const { harness } = await setup();
+    const r = await harness.invoke("jq.eval", { filter: 'import "x" as x; .', input: 1 }, ctx);
+    expect(r).toMatchObject({ ok: false, error: { code: "FILTER_DENIED" } });
+    const message = "error" in r && r.error ? r.error.message : "";
+    expect(message).toMatch(/defense in depth/i);
+    expect(message).toMatch(/only protection when the sandbox is off/i);
+    expect(message).not.toMatch(/does not yet isolate|does not isolate|ADR-0007/i);
+  });
 });

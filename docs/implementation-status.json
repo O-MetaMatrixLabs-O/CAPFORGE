@@ -337,15 +337,33 @@
     },
     {
       "area": "Dashboard",
-      "feature": "Forge Overview (real data from API)",
-      "status": "Implemented",
+      "feature": "Overview, Packages (+ package detail), Activity (audit log with hash-chain verdict, filters) and Status pages: read-only, real data from the API, honest empty/error states, CSP + security headers, favicon, keyboard focus",
+      "status": "Tested",
+      "where": "apps/forge, e2e/"
+    },
+    {
+      "area": "Dashboard",
+      "feature": "Dashboard end-to-end tests (Playwright, Chromium on Linux CI): every page, empty / tampered-log / API-down states, headers, layout widths",
+      "status": "Tested",
+      "where": "e2e/, .github/workflows/ci.yml"
+    },
+    {
+      "area": "Dashboard",
+      "feature": "Browser verification on Windows and macOS (the dashboard is built and unit-tested there but no browser test runs)",
+      "status": "Planned",
+      "where": ""
+    },
+    {
+      "area": "Dashboard",
+      "feature": "Target Discovery, RE Workspace, Harness Workspace, Graph Explorer, MCP Gateway manager, Security Center, Package management (install/remove), Settings (listed collapsed as Planned; no backend yet)",
+      "status": "Planned",
       "where": "apps/forge"
     },
     {
       "area": "Dashboard",
-      "feature": "Target Discovery, RE Workspace, Harness Workspace, Graph Explorer, MCP Gateway, Registry UI, Execution Monitor, Security Center, Package Mgmt, Settings",
+      "feature": "Running a tool or approving a call from the UI (there is no approval flow; the dashboard is read-only)",
       "status": "Planned",
-      "where": "apps/forge"
+      "where": ""
     },
     {
       "area": "Integrations",

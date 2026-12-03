@@ -34,8 +34,10 @@ pnpm demo                       # jq + sqlite3 end to end (add --no-sandbox on W
 ## Run the platform locally
 
 ```bash
-pnpm server                     # API on http://127.0.0.1:4317 (state in ~/.capforge/server unless CAPFORGE_HOME is set)
-CAPFORGE_API_URL=http://127.0.0.1:4317 pnpm forge:dev   # dashboard on http://127.0.0.1:3000 (loopback only; no auth)
+pnpm capforge forge jq          # install a package (the CLI and the API share one state directory, ~/.capforge/cli)
+pnpm server                     # API on http://127.0.0.1:4317 (state in ~/.capforge/cli unless CAPFORGE_HOME is set)
+pnpm forge:dev                  # dashboard on http://127.0.0.1:3000 (loopback only; no auth; read-only)
+pnpm forge:build && pnpm forge:start   # the production build of the same dashboard
 
 # forge a package through the API
 curl -s -XPOST localhost:4317/api/targets -H 'content-type: application/json' -d '{"adapter":"jq"}'
@@ -48,10 +50,24 @@ Environment variables:
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
-| `CAPFORGE_HOME` | `~/.capforge/server` (API) / `~/.capforge/mcp` (`capforge-mcp`) | Registry, audit and artifact state. Absolute and independent of the working directory; a relative value is resolved once against the current directory |
+| `CAPFORGE_HOME` | `~/.capforge/cli` (API and `capforge` CLI) / `~/.capforge/mcp` (`capforge-mcp`) | Registry, audit and artifact state. Absolute and independent of the working directory; a relative value is resolved once against the current directory |
 | `CAPFORGE_HOST` / `CAPFORGE_PORT` | `127.0.0.1` / `4317` | API bind (non-loopback refused unless `CAPFORGE_ALLOW_REMOTE=1`) |
 | `CAPFORGE_REST_ALLOW` | `read` | Permission classes the REST surface may execute |
-| `CAPFORGE_API_URL` | `http://127.0.0.1:4317` | Dashboard → API |
+| `CAPFORGE_API_URL` | `http://127.0.0.1:4317` | Dashboard → API (read on the dashboard's server, never exposed to the browser) |
+
+### The dashboard (`apps/forge`)
+
+Read-only: it shows what is on this machine and never runs a tool or approves anything. Pages: Overview, Packages (and one
+page per package), Activity (the audit log with filters) and Status. Design tokens, spacing and type scale live in
+`apps/forge/app/globals.css`; helpers that map API data to what the pages show live in `apps/forge/lib/` (unit tested).
+The server components fetch from `CAPFORGE_API_URL`; if the API is down, every page says so instead of showing anything.
+A per-request CSP nonce is set in `apps/forge/proxy.ts` and the other security headers in `apps/forge/next.config.ts`.
+
+```bash
+pnpm test                                # unit and component tests, including apps/forge/lib and apps/forge/app
+pnpm forge:build && pnpm test:e2e        # Playwright smoke tests against real servers (see TESTING.md)
+npx playwright install chromium          # once; on Linux CI also add --with-deps
+```
 
 ## Serve a package over MCP
 

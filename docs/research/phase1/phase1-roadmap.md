@@ -1,7 +1,7 @@
 # Phase I research roadmap (6–12 months)
 
 **Status:** Proposed plan for a possible NSF SBIR Phase I (solicitation NSF 26-510: up to $305k; full proposals due 2027-03-04 or 2027-07-07, 5 p.m. America/Chicago). This roadmap is not a submission and not an approved budget.
-**Date:** 2026-12-02 (America/Chicago)
+**Date:** 2026-12-02 (America/Chicago). **Update (2026-12-03):** workstream 0 (OS sandbox) landed in PR #7 (ADR-0013, bubblewrap, fail closed on Linux). The paragraph below describes the baseline as of 2026-12-02, not the current product.
 
 Phase I is about *measuring* whether automated transformation of discovered interfaces into secure, permission-aware, validated capabilities is feasible. Shipping more hand-written adapters is support work, not the research outcome.
 
