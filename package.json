@@ -27,7 +27,7 @@
     "test:e2e": "playwright test"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.9",
+    "@biomejs/biome": "2.6.10",
     "@capforge/adapter-jq": "workspace:*",
     "@capforge/adapter-sqlite3": "workspace:*",
     "@capforge/bridge-mcp": "workspace:*",
@@ -37,9 +37,9 @@
     "@capforge/registry": "workspace:*",
     "@modelcontextprotocol/client": "2.4.0",
     "@playwright/test": "^1.65.2",
-    "@types/node": "^24.0.0",
+    "@types/node": "^26.6.11",
     "@vitest/coverage-v8": "5.1.2",
-    "typescript": "6.0.3",
+    "typescript": "7.0.2",
     "vitest": "5.1.2"
   },
   "pnpm": {
