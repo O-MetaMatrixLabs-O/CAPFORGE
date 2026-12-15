@@ -33,8 +33,10 @@ describe("preflight", () => {
     expect(() => checkNode("22.18.0")).not.toThrow();
   });
 
-  it("on Windows and macOS the sandbox is refused up front with --no-sandbox advice (SANDBOX_UNAVAILABLE)", async () => {
-    for (const platform of ["win32", "darwin"] as const) {
+  it("on macOS (and on 'Windows' simulated elsewhere) the sandbox is refused up front with --no-sandbox advice", async () => {
+    // On a real Windows machine the AppContainer sandbox starts; that path is covered by tests/sandbox/windows-escape.test.ts.
+    const platforms = process.platform === "win32" ? (["darwin"] as const) : (["win32", "darwin"] as const);
+    for (const platform of platforms) {
       const c = capture({ platform });
       const err = await preflightSandbox(c.ctx, "required").catch((e) => e);
       expect(err).toMatchObject({ code: "SANDBOX_UNAVAILABLE" });
@@ -100,18 +102,40 @@ describe("doctor", () => {
     expect(code === EXIT.OK ? body.ok : !body.ok).toBe(true);
   });
 
-  it("on Windows the sandbox is a warning that explains --no-sandbox, not a failure (exit 0), and --strict makes it fail (exit 3)", async () => {
+  it("on macOS the missing sandbox is a warning that explains --no-sandbox (exit 0), and --strict makes it fail (exit 3)", async () => {
+    delete process.env.CAPFORGE_SANDBOX;
+    const home = await tmpHome();
+    const c = capture({ platform: "darwin" });
+    delete c.ctx.env.CAPFORGE_SANDBOX;
+    const code = await main(["doctor", "--home", home], c.ctx);
+    expect(c.out()).toMatch(/\[warn\] sandbox unavailable on darwin/);
+    expect(c.out()).toContain("--no-sandbox");
+    expect(code).toBe(EXIT.OK);
+    const strict = capture({ platform: "darwin" });
+    delete strict.ctx.env.CAPFORGE_SANDBOX;
+    expect(await main(["doctor", "--strict", "--home", home], strict.ctx)).toBe(EXIT.ENVIRONMENT);
+  });
+
+  it.skipIf(process.platform === "win32")(
+    "'Windows' simulated off Windows: the AppContainer self-test cannot run, so the sandbox check fails (exit 3)",
+    async () => {
+      delete process.env.CAPFORGE_SANDBOX;
+      const home = await tmpHome();
+      const c = capture({ platform: "win32" });
+      delete c.ctx.env.CAPFORGE_SANDBOX;
+      expect(await main(["doctor", "--home", home], c.ctx)).toBe(EXIT.ENVIRONMENT);
+      expect(c.out()).toMatch(/\[FAIL\] sandbox unavailable on win32/);
+      expect(c.out()).toContain("--no-sandbox");
+    },
+  );
+
+  it.skipIf(process.platform !== "win32")("on Windows the AppContainer self-test passes", async () => {
     delete process.env.CAPFORGE_SANDBOX;
     const home = await tmpHome();
     const c = capture({ platform: "win32" });
     delete c.ctx.env.CAPFORGE_SANDBOX;
-    const code = await main(["doctor", "--home", home], c.ctx);
-    expect(c.out()).toMatch(/\[warn\] sandbox unavailable on win32/);
-    expect(c.out()).toContain("--no-sandbox");
-    expect(code).toBe(EXIT.OK);
-    const strict = capture({ platform: "win32" });
-    delete strict.ctx.env.CAPFORGE_SANDBOX;
-    expect(await main(["doctor", "--strict", "--home", home], strict.ctx)).toBe(EXIT.ENVIRONMENT);
+    await main(["doctor", "--home", home], c.ctx);
+    expect(c.out()).toContain("sandbox self-test passed: AppContainer + Job Object");
   });
 
   it("with the sandbox switched off it warns loudly", async () => {
@@ -176,9 +200,9 @@ describe("forge", () => {
     expect(c.err()).toContain("brew install jq");
   });
 
-  it("on Windows/macOS without --no-sandbox it stops at the preflight with exit 3", async () => {
+  it("on macOS without --no-sandbox it stops at the preflight with exit 3", async () => {
     delete process.env.CAPFORGE_SANDBOX;
-    const c = capture({ platform: "win32" });
+    const c = capture({ platform: "darwin" });
     delete c.ctx.env.CAPFORGE_SANDBOX;
     expect(await main(["forge", "jq", "--home", await tmpHome()], c.ctx)).toBe(EXIT.ENVIRONMENT);
     expect(c.err()).toContain("SANDBOX_UNAVAILABLE");

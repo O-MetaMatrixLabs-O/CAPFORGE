@@ -61,7 +61,7 @@ Use \`capforge mcp-config <package>\` to get the client configuration that launc
   --audit <file>        audit log (default: <home>/audit/mcp.jsonl)
   --artifacts <dir>     artifact directory (default: <home>/artifacts)
   --principal <name>    caller name recorded in the audit log
-  --no-sandbox          development only: no OS sandbox (required on Windows/macOS; loud, audited)
+  --no-sandbox          development only: no OS sandbox (required on macOS; loud, audited)
 
 Defaults are least privilege. If the sandbox is required and cannot work, serve refuses to start and says why
 (run \`capforge doctor\`). Exit: 0 when the client closes the connection, 2 usage, 3 sandbox unavailable, 4 package not found.

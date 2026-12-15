@@ -127,6 +127,25 @@ async function checkSandbox(ctx: CliContext, mode: "required" | "off", add: (c: 
     });
     return false;
   }
+  if (ctx.platform === "win32") {
+    const probe = await probeSandbox("win32");
+    if (probe.ok) {
+      add({
+        id: "sandbox",
+        level: "ok",
+        message:
+          "sandbox self-test passed: AppContainer + Job Object (first slice; ADR-0015 lists what it does not cover)",
+      });
+      return true;
+    }
+    add({
+      id: "sandbox",
+      level: "fail",
+      message: `sandbox unavailable on win32: ${probe.message}`,
+      details: sandboxUnavailableAdvice("win32", false),
+    });
+    return false;
+  }
   if (ctx.platform !== "linux") {
     // Known gap, not a broken install: warn, do not fail.
     add({
@@ -206,8 +225,8 @@ Options:
   --home <dir>   state directory to check (default: $CAPFORGE_HOME or ~/.capforge/cli)
 
 Levels: ok, warn (something optional or a known platform gap), FAIL (CAPFORGE cannot work as configured).
-On Linux the sandbox is tested by actually starting it. On Windows and macOS no sandbox exists yet: that is a warning,
-and \`--no-sandbox\` (development only) is the way to run targets there.
+On Linux and Windows the sandbox is tested by actually starting it (bubblewrap; AppContainer + Job Object). On macOS
+no sandbox exists yet: that is a warning, and \`--no-sandbox\` (development only) is the way to run targets there.
 Exit: 0 all fine (warnings allowed), 3 a check failed (or any warning with --strict).`,
   async run(args, ctx) {
     const { values } = parseArgs({

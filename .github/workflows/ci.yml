@@ -72,10 +72,13 @@ jobs:
         run: pnpm demo
 
   windows:
-    # There is no Windows OS sandbox yet (docs/adr/0014-windows-sandbox-research.md). This job therefore runs with the
-    # sandbox explicitly OFF (CAPFORGE_SANDBOX=off): it proves lint, typecheck, the platform-independent tests, the CLI and
-    # the demo work on Windows, and says nothing about isolation on Windows. The sandbox escape corpus is Linux-only.
-    name: Windows (no sandbox - lint, typecheck, tests, CLI smoke, demo)
+    # Most of this job runs with the sandbox explicitly OFF (CAPFORGE_SANDBOX=off): it proves lint, typecheck, the
+    # platform-independent tests, the CLI and the demo work on Windows. The Windows sandbox (AppContainer + Job Object,
+    # docs/adr/0015-windows-sandbox-appcontainer.md) is exercised by tests/sandbox/windows-escape.test.ts inside
+    # `pnpm test` (it calls the provider directly, so the job-level opt-out does not affect it, and it refuses to skip in
+    # CI) and by the doctor self-check below. Deliberately no separate Windows job: Windows minutes cost 2x on this
+    # private repository, and one job already covers both.
+    name: Windows (lint, typecheck, tests incl. sandbox corpus, CLI smoke, demo)
     runs-on: windows-latest
     timeout-minutes: 30
     env:
@@ -117,6 +120,18 @@ jobs:
         run: |
           node apps/cli/src/bin/capforge.ts --help
           node apps/cli/src/bin/capforge.ts doctor
+      - name: Windows sandbox self-check (doctor with the sandbox REQUIRED; fails the job if AppContainer cannot start)
+        env:
+          CAPFORGE_SANDBOX: ""
+        run: node apps/cli/src/bin/capforge.ts doctor
+      - name: Two-target demo WITH the Windows sandbox (informational, not yet expected to pass; see ADR-0015)
+        # jq and sqlite3 come from Chocolatey here, whose .exe shims start the real tool from a path the sandbox does not
+        # grant. This step records what happens; it does not gate the job.
+        continue-on-error: true
+        timeout-minutes: 5
+        env:
+          CAPFORGE_SANDBOX: ""
+        run: node apps/cli/src/bin/capforge.ts demo
       - name: Two-target demo with --no-sandbox (real jq and sqlite3, real MCP stdio client)
         run: node apps/cli/src/bin/capforge.ts demo --no-sandbox
       - name: mcp-config prints parseable JSON with Windows paths
