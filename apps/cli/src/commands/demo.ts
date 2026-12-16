@@ -193,7 +193,9 @@ Exit: 0 every check passed, 3 jq/sqlite3 missing or sandbox unavailable, 5 a che
             "yellow",
             "Sandbox: OFF (--no-sandbox): development only, targets run unisolated and every call is audited as such",
           )
-        : "Sandbox: required (bubblewrap)",
+        : ctx.platform === "win32"
+          ? "Sandbox: required (AppContainer + Job Object)"
+          : "Sandbox: required (bubblewrap)",
     );
     await preflightSandbox(ctx, mode);
     await prepareDemoDir(out);

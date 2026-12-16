@@ -84,6 +84,7 @@ export async function collectChecks(ctx: CliContext, home: string): Promise<Chec
     try {
       const t = await intakeLocalCli({ kind: "local-cli", command: profile.target.command });
       let version = "";
+      let failedInSandbox = "";
       if (sandboxOk || mode === "off") {
         try {
           const r = await defaultExecutionProvider()
@@ -94,9 +95,28 @@ export async function collectChecks(ctx: CliContext, home: string): Promise<Chec
             })
             .catch(() => undefined);
           version = r?.stdout.trim().split(/\r?\n/)[0] ?? "";
+          if (r && r.exitCode !== 0 && mode !== "off") {
+            failedInSandbox = (r.stdout + r.stderr).trim().split(/\r?\n/)[0] ?? `exit ${r.exitCode}`;
+          }
         } catch {
           /* version is informational */
         }
+      }
+      if (failedInSandbox) {
+        add({
+          id: `target:${name}`,
+          level: "warn",
+          message: `${name} found at ${t.executablePath}, but it did not run inside the sandbox: ${failedInSandbox.slice(0, 120)}`,
+          details:
+            ctx.platform === "win32"
+              ? [
+                  "Chocolatey installs .exe shims that start the real program from a path the sandbox does not grant.",
+                  "Put the real program first on PATH (for example C:\\ProgramData\\chocolatey\\lib\\jq\\tools), or use a",
+                  "per-user install (winget), then run capforge doctor again. See docs/adr/0015-windows-sandbox-appcontainer.md.",
+                ]
+              : ["Run it by hand to see why, then run capforge doctor again."],
+        });
+        continue;
       }
       add({
         id: `target:${name}`,

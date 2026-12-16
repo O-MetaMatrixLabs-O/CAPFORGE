@@ -3,7 +3,7 @@
  *
  * Each call gets a fresh, per-run AppContainer profile (Low integrity, no capabilities unless the operation holds the
  * `network` permission class) and a Job Object (at most SANDBOX_MAX_PROCESSES processes, optional memory and CPU-time
- * limits, kill-on-close; no UI restrictions, see the helper). Both are set up by a small C# helper
+ * limits, kill-on-close, UI restrictions). Both are set up by a small C# helper
  * (`./windows/capforge-winsandbox.cs`) that is compiled on first use with the csc.exe of .NET Framework 4.x, which
  * ships with Windows 10/11, and cached under the CAPFORGE state directory by source hash.
  *

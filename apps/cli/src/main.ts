@@ -52,7 +52,8 @@ Environment:
   CAPFORGE_HOME     state directory (default ~/.capforge/cli)
   CAPFORGE_SANDBOX  'off' disables the OS sandbox (development only; same as --no-sandbox)
 
-Quick start: capforge doctor && capforge demo     (add --no-sandbox on Windows and macOS)
+Quick start: capforge doctor && capforge demo     (add --no-sandbox on macOS; on Windows, doctor says whether
+             your jq/sqlite3 run inside the sandbox: Chocolatey .exe shims do not yet)
 
 ${EXIT_CODE_HELP}
 `;
