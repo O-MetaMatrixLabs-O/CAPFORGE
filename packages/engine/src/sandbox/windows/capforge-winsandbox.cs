@@ -386,9 +386,16 @@ namespace Capforge.WinSandbox
                 var identity = new SecurityIdentifier(sidString);
                 foreach (var g in o.Grants)
                 {
+                    // Read-only access that Windows already gives every AppContainer (System32, Program Files) needs no
+                    // ACL change, and those files usually belong to TrustedInstaller, so we could not change it anyway.
+                    if (!g.Value && AllAppPackagesCanRead(g.Key))
+                    {
+                        status.Write("stage", "grant", "path", g.Key, "mode", "ro", "via", "ALL APPLICATION PACKAGES");
+                        continue;
+                    }
                     Grant(g.Key, identity, g.Value);
                     granted.Add(g.Key);
-                    status.Write("stage", "grant", "path", g.Key, "mode", g.Value ? "rw" : "ro");
+                    status.Write("stage", "grant", "path", g.Key, "mode", g.Value ? "rw" : "ro", "via", "run SID");
                 }
 
                 job = CreateLimitedJob(o);
@@ -520,6 +527,32 @@ namespace Capforge.WinSandbox
             {
                 Native.LocalFree(str);
             }
+        }
+
+        private static readonly SecurityIdentifier AllApplicationPackages = new SecurityIdentifier("S-1-15-2-1");
+
+        /** True when the path's DACL already allows ALL APPLICATION PACKAGES to read and execute it, with no deny ACE. */
+        private static bool AllAppPackagesCanRead(string path)
+        {
+            AuthorizationRuleCollection rules;
+            if (Directory.Exists(path))
+                rules = Directory.GetAccessControl(path, AccessControlSections.Access)
+                    .GetAccessRules(true, true, typeof(SecurityIdentifier));
+            else if (File.Exists(path))
+                rules = File.GetAccessControl(path, AccessControlSections.Access)
+                    .GetAccessRules(true, true, typeof(SecurityIdentifier));
+            else
+                return false;
+            const FileSystemRights needed = FileSystemRights.ReadAndExecute;
+            FileSystemRights allowed = 0;
+            foreach (FileSystemAccessRule rule in rules)
+            {
+                if (!AllApplicationPackages.Equals(rule.IdentityReference)) continue;
+                if ((rule.PropagationFlags & PropagationFlags.InheritOnly) != 0) continue;
+                if (rule.AccessControlType == AccessControlType.Deny) return false;
+                allowed |= rule.FileSystemRights;
+            }
+            return (allowed & needed) == needed;
         }
 
         private static void Grant(string path, SecurityIdentifier identity, bool writable)
