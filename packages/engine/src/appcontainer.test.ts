@@ -4,6 +4,7 @@ import {
   APPCONTAINER_PROFILE_PREFIX,
   cscCandidates,
   findCsc,
+  helperEnv,
   newProfileName,
   parseHelperStatus,
   planAppContainer,
@@ -188,6 +189,27 @@ describe("helper status file", () => {
 
   it("reports a helper-enforced timeout", () => {
     expect(parseHelperStatus('{"stage":"started","pid":1}\n{"stage":"finished","timedOut":true}').timedOut).toBe(true);
+  });
+});
+
+describe("helper environment", () => {
+  it("is the minimal Windows environment plus LOCALAPPDATA, nothing else from the caller", () => {
+    const env = helperEnv(
+      "C:\\scratch",
+      { LOCALAPPDATA: "C:\\Users\\u\\AppData\\Local", SECRET_TOKEN: "x" },
+      "C:\\Users\\u",
+    );
+    expect(Object.keys(env).sort()).toEqual([
+      "HOME",
+      "LOCALAPPDATA",
+      "PATH",
+      "SystemRoot",
+      "TEMP",
+      "TMP",
+      "USERPROFILE",
+    ]);
+    expect(env.LOCALAPPDATA).toBe("C:\\Users\\u\\AppData\\Local");
+    expect(helperEnv("C:\\s", {}, "C:\\Users\\u").LOCALAPPDATA).toBe("C:\\Users\\u\\AppData\\Local");
   });
 });
 

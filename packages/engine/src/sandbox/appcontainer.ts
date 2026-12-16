@@ -301,7 +301,7 @@ export async function runInAppContainer(req: SandboxRequest): Promise<SandboxRes
     try {
       r = await spawnCaptured(helper, plan.helperArgs, {
         cwd: control,
-        env: processEnv(workdir, "win32"),
+        env: helperEnv(workdir),
         stdin: req.stdin,
         timeoutMs: req.limits.timeoutMs + HELPER_GRACE_MS,
         maxOutputBytes: req.limits.maxOutputBytes,
@@ -332,6 +332,19 @@ export async function runInAppContainer(req: SandboxRequest): Promise<SandboxRes
     await rm(workdir, { recursive: true, force: true }).catch(() => undefined);
     await rm(control, { recursive: true, force: true }).catch(() => undefined);
   }
+}
+
+/**
+ * The target inherits this environment from the helper: the minimal Windows one plus LOCALAPPDATA, which CreateProcess
+ * needs to set up an AppContainer (without it, it fails with ERROR_ENVVAR_NOT_FOUND). Windows then points LOCALAPPDATA,
+ * TEMP and TMP of the AppContainer process at the profile's own folder (removed with the per-run profile).
+ */
+export function helperEnv(
+  workdir: string,
+  env: NodeJS.ProcessEnv = process.env,
+  home: string = homedir(),
+): NodeJS.ProcessEnv {
+  return { ...processEnv(workdir, "win32"), LOCALAPPDATA: env.LOCALAPPDATA ?? win32.join(home, "AppData", "Local") };
 }
 
 /** Backstop when the helper was killed before it could undo its grants (output cap, crash): undo them now. */
