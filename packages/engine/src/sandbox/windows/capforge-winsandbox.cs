@@ -1,9 +1,9 @@
 // capforge-winsandbox: the CAPFORGE Windows sandbox helper (ADR-0015).
 //
 // Starts ONE target process inside a fresh, per-run AppContainer (Low integrity, no capabilities unless the caller
-// passes --network) and a Job Object (process count, optional memory and CPU-time limits, kill-on-close, UI
-// restrictions). The process is created suspended, assigned to the job, and only then resumed, so it never runs
-// outside the job. stdin/stdout/stderr of this helper are handed to the target unchanged; the helper itself never
+// passes --network) and a Job Object (process count, optional memory and CPU-time limits, kill-on-close; no UI
+// restrictions, see CreateLimitedJob). The process is created suspended, assigned to the job, and only then resumed,
+// so it never runs outside the job. stdin/stdout/stderr of this helper are handed to the target unchanged; the helper itself never
 // writes to them. Progress and errors go to a status file (one JSON object per line) in a directory the target
 // cannot see, which the Node side reads to decide whether the sandbox really started (fail closed).
 //
@@ -258,15 +258,12 @@ namespace Capforge.WinSandbox
         private const int STARTF_USESTDHANDLES = 0x00000100;
         private const int PROC_THREAD_ATTRIBUTE_HANDLE_LIST = 0x00020002;
         private const int PROC_THREAD_ATTRIBUTE_SECURITY_CAPABILITIES = 0x00020009;
-        private const int JobObjectBasicUIRestrictions = 4;
         private const int JobObjectExtendedLimitInformation = 9;
         private const uint JOB_OBJECT_LIMIT_JOB_TIME = 0x00000004;
         private const uint JOB_OBJECT_LIMIT_ACTIVE_PROCESS = 0x00000008;
         private const uint JOB_OBJECT_LIMIT_PROCESS_MEMORY = 0x00000100;
         private const uint JOB_OBJECT_LIMIT_DIE_ON_UNHANDLED_EXCEPTION = 0x00000400;
         private const uint JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE = 0x00002000;
-        // HANDLES | READCLIPBOARD | WRITECLIPBOARD | SYSTEMPARAMETERS | DISPLAYSETTINGS | GLOBALATOMS | DESKTOP | EXITWINDOWS
-        private const uint JOB_OBJECT_UILIMIT_ALL = 0x000000FF;
         private const uint HANDLE_FLAG_INHERIT = 0x00000001;
         private const uint SE_GROUP_ENABLED = 0x00000004;
         private const uint WAIT_TIMEOUT = 0x00000102;
@@ -627,7 +624,10 @@ namespace Capforge.WinSandbox
                 info.BasicLimitInformation.PerJobUserTimeLimit = checked((long)o.CpuSeconds * 10000000L);
             }
             SetJobInfo(job, JobObjectExtendedLimitInformation, info);
-            SetJobInfo(job, JobObjectBasicUIRestrictions, JOB_OBJECT_UILIMIT_ALL);
+            // No JobObjectBasicUIRestrictions: a job with UI limits cannot take part in a nested job hierarchy, and Node
+            // (libuv) puts every child it spawns into a job of its own, so a Node-based target could not start any child
+            // process (observed in CI: spawn hung). The AppContainer's Low integrity level already blocks most window
+            // messages to other processes (UIPI); the ADR lists this as a gap.
             return job;
         }
 
