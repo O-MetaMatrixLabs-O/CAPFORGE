@@ -174,19 +174,14 @@ describe.skipIf(!usable.ok)("Windows sandbox corpus (AppContainer + Job Object)"
     }
   });
 
-  it("caps the number of processes at 32 (teeth: unsandboxed starts all 40)", async () => {
-    const script = [
-      "const { spawn } = require('node:child_process');",
-      `const kids = []; for (let i = 0; i < 40; i++) kids.push(spawn(${JSON.stringify(CMD)}, ['/d', '/k'], { stdio: ['pipe', 'ignore', 'ignore'] }));`,
-      "for (const k of kids) k.on('error', () => {});",
-      "setTimeout(() => { console.log('STARTED=' + kids.filter((k) => k.pid).length); for (const k of kids) k.kill(); process.exit(0); }, 2000);",
-    ].join("\n");
-    const started = (r: SandboxResult) => Number(/STARTED=(\d+)/.exec(r.stdout)?.[1] ?? "-1");
-    const sr = await node(sb, script);
-    const s = started(sr);
-    expect(s, diag(sr)).toBeGreaterThanOrEqual(0);
-    expect(s).toBeLessThan(32);
-    expect(started(await node(un, script))).toBe(40);
+  it("caps the number of processes at 32: a 40-deep chain of cmd.exe fails, a 10-deep one works (teeth: unsandboxed 40 works)", async () => {
+    // Each cmd waits for the next one, so a chain of N keeps N processes alive at once.
+    const chain = (n: number) => `${"cmd /d /c ".repeat(n - 1)}echo deep-end`;
+    const deep = await cmd(sb, chain(40));
+    expect(deep.stdout, diag(deep)).not.toContain("deep-end");
+    const shallow = await cmd(sb, chain(10));
+    expect(shallow.stdout, diag(shallow)).toContain("deep-end");
+    expect((await cmd(un, chain(40))).stdout).toContain("deep-end");
   });
 
   it("enforces the memory limit (teeth: unsandboxed allocates)", async () => {
@@ -204,18 +199,13 @@ describe.skipIf(!usable.ok)("Windows sandbox corpus (AppContainer + Job Object)"
     expect(r.durationMs).toBeLessThan(20_000);
   });
 
-  it("on timeout the whole job is killed, including grandchildren (kill-on-close)", async () => {
-    const script = [
-      "const { spawn } = require('node:child_process');",
-      "const c = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' });",
-      "console.log('GRANDCHILD=' + c.pid); setInterval(() => {}, 1000);",
-    ].join("\n");
-    const r = await node(sb, script, { limits: { ...limits, timeoutMs: 3_000 } });
+  it("on timeout the whole job is killed, including a background grandchild that holds the output pipe", async () => {
+    // The grandchild (start /b) shares stdout and busy-loops for minutes. If it survived the timeout, the output pipe
+    // would stay open and the run would only end when the Node-side backstop fires (timeout + 15 s).
+    const line = "start /b cmd /d /c for /L %i in (1,1,500000000) do @rem & for /L %j in (1,1,500000000) do @rem";
+    const r = await cmd(sb, line, { limits: { ...limits, timeoutMs: 3_000 } });
     expect(r.timedOut, diag(r)).toBe(true);
-    const pid = Number(/GRANDCHILD=(\d+)/.exec(r.stdout)?.[1] ?? "0");
-    expect(pid).toBeGreaterThan(0);
-    await new Promise((res) => setTimeout(res, 500));
-    expect(() => process.kill(pid, 0)).toThrow();
+    expect(r.durationMs, diag(r)).toBeLessThan(10_000);
   });
 
   it("fails closed: a missing executable or mount is SANDBOX_FAILED and nothing runs", async () => {
