@@ -2,7 +2,7 @@
 
 <!-- GENERATED from docs/implementation-status.json by scripts/render-docs.ts. Do not edit by hand. -->
 
-Last updated: 2026-12-03. The same data is served live at `GET /api/status` and shown in the Forge dashboard.
+Last updated: 2026-12-16. The same data is served live at `GET /api/status` and shown in the Forge dashboard.
 
 ## Legend
 
@@ -60,7 +60,7 @@ Last updated: 2026-12-03. The same data is served live at `GET /api/status` and 
 | Security | Hash-chained JSONL audit log with redacted argv; safe for several processes sharing one file (file lock + tail re-read; fails closed on a corrupt tail) | **Tested** | `packages/engine/src/audit.ts, packages/engine/src/file-lock.ts` |
 | Security | OS sandbox (bubblewrap) for every target process on Linux x86_64: minimal read-only filesystem, no network, pid/ipc/uts/user/mount namespaces, cap-drop, seccomp denylist, in-sandbox prlimit incl. process cap; fail closed (SANDBOX_UNAVAILABLE / SANDBOX_FAILED); escape corpus | **Tested** | `packages/engine/src/sandbox/, tests/sandbox/, docs/adr/0013-os-sandbox-bubblewrap.md` |
 | Security | OS sandbox on Linux aarch64 (Raspberry Pi 64-bit): seccomp table checked against kernel headers only, never run on ARM hardware | **Implemented** | `packages/engine/src/sandbox/seccomp.ts` |
-| Security | OS sandbox on macOS, Windows, 32-bit ARM (calls are refused unless CAPFORGE_SANDBOX=off) | **Planned** | `docs/adr/0013-os-sandbox-bubblewrap.md` |
+| Security | OS sandbox on macOS and 32-bit ARM (calls are refused unless CAPFORGE_SANDBOX=off) | **Planned** | `docs/adr/0013-os-sandbox-bubblewrap.md` |
 | Security | Per-call sandbox report in audit records (provider, isolated, network, seccomp, mounts) | **Tested** | `packages/engine/src/harness.ts, packages/capability-spec/src/index.ts` |
 | Security | Network egress allowlist for the network permission class (currently shares the host network) | **Planned** | `docs/adr/0013-os-sandbox-bubblewrap.md` |
 | Security | Additional isolation providers (nsjail cgroup limits, gVisor, Landlock fallback, seccomp allowlist) | **Planned** | `docs/adr/0013-os-sandbox-bubblewrap.md` |
@@ -88,5 +88,7 @@ Last updated: 2026-12-03. The same data is served live at `GET /api/status` and 
 | CLI | Rebind a package to another machine's binary (packages pin an absolute path + sha256 per machine; registry index is relocatable) | **Planned** | `docs/cli/README.md` |
 | CLI | Published npm package / installer for `capforge` | **Planned** | — |
 | Platform | Windows: CLI, engine paths and demo run with the sandbox explicitly off (tested on the GitHub windows-latest runner; no real user machine) | **Tested** | `.github/workflows/ci.yml (windows job)` |
-| Platform | Windows OS sandbox (AppContainer + Job Object candidate; research only, nothing built) | **In research** | `docs/adr/0014-windows-sandbox-research.md` |
+| Platform | Windows OS sandbox: per-run AppContainer + Job Object (no capabilities unless network; 32 processes, memory, CPU time, kill-on-close; fail closed). First slice: files readable by ALL APPLICATION PACKAGES stay readable, host ACLs are changed during a call, no syscall filter (ADR-0015). Tested on the GitHub windows-latest runner only | **Tested** | `packages/engine/src/sandbox/appcontainer.ts, tests/sandbox/windows-escape.test.ts, docs/adr/0015-windows-sandbox-appcontainer.md` |
+| Platform | Windows: jq and sqlite3 inside the Windows sandbox (Chocolatey .exe shims cannot start the real tool there; shim resolution at intake is next) | **In development** | `docs/adr/0015-windows-sandbox-appcontainer.md` |
+| Platform | Windows sandbox on Windows 10/11 desktops, ARM64, as a standard (non-admin) user | **Planned** | `docs/adr/0015-windows-sandbox-appcontainer.md` |
 | Platform | macOS: CLI and engine untested; no sandbox | **Unsupported** | `docs/adr/0014-windows-sandbox-research.md` |

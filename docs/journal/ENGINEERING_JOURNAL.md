@@ -2,6 +2,19 @@
 
 Newest first. Each entry: what was done, why, alternatives rejected, what failed and how it was resolved, what is incomplete, next.
 
+
+## 2026-12-16 — Windows sandbox, first slice: AppContainer + Job Object
+
+**Implemented** (branch `feat/windows-sandbox-appcontainer`, PR #14): the `appcontainer` execution provider and its C# helper, compiled on first use with the csc.exe that ships in .NET Framework 4.x; doctor/preflight self-test; the Windows corpus in `tests/sandbox/windows-escape.test.ts`; ADR-0015.
+
+**What failed and how it was resolved** (all on the GitHub Windows runner; nothing reproduces on Linux)
+- The first run failed closed at the ACL grant for `C:\Windows\System32\cmd.exe` (owned by TrustedInstaller; access denied). The fix skips the grant when ALL APPLICATION PACKAGES can already read and execute the file.
+- `CreateProcess` then failed with Win32 error 203 (`ERROR_ENVVAR_NOT_FOUND`). It needs `LOCALAPPDATA` to set up an AppContainer, and the helper's environment is minimal. Now `LOCALAPPDATA` is passed.
+- Two corpus cases used `node.exe` to spawn children inside the sandbox. `spawn` hung with pipes and failed with `EPERM` when detached. A temporary diagnostic test showed that native nested processes (`cmd.exe` inside `cmd.exe`) work. Removing the job's UI restrictions changed nothing, so they were restored. The root cause is not established. The cases now use `cmd.exe` chains, and the limitation is recorded in ADR-0015.
+- The informational sandboxed demo fails as predicted: Chocolatey's `jq.exe` / `sqlite3.exe` shims cannot start the real tools, which are not granted. `doctor` now says so instead of printing the shim's error as a version.
+
+**Incomplete / next**: resolve Chocolatey shims (and grant/pin the real executable); PE dependency resolution; LPAC to drop the ALL APPLICATION PACKAGES read access; a sweeper for orphaned per-run profiles/ACEs; a test on a real Windows 11 desktop as a standard user.
+
 ## 2026-12-03 — Clean, easy-to-use dashboard (read-only), with browser tests
 
 **Implemented** (branch `feat/forge-dashboard`, based on `main` after PR #8; the owner asked for "a clean and easy to use dashboard")

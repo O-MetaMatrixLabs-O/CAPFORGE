@@ -12,7 +12,10 @@
     (`sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0`, which is what CI does on its throwaway runner,
     and which weakens a host hardening measure), or add an AppArmor profile granting `userns` to `/usr/bin/bwrap`
     (narrower; see Ubuntu's documentation on unprivileged user namespace restrictions).
-  - Windows / macOS / 32-bit ARM: there is no sandbox implementation (Windows research: ADR-0014). For development only
+  - Windows: a per-run AppContainer + Job Object (ADR-0015, first slice). It needs `csc.exe` from .NET Framework 4.x
+    (part of Windows 10/11) to build its helper on first use, and must be able to change the ACLs of the target
+    executable and workspace. Chocolatey's `.exe` shims do not run inside it yet. `capforge doctor` checks all of this.
+  - macOS / 32-bit ARM: there is no sandbox implementation. For development only
     you can run without it: `capforge <command> --no-sandbox`, `CAPFORGE_SANDBOX=off pnpm test` (PowerShell:
     `$env:CAPFORGE_SANDBOX="off"; pnpm test`) or `capforge-mcp --no-sandbox`. This prints a WARNING, `/api/health` reports
     `sandbox.mode: "off"`, and every audit record says `sandbox.provider: "process", isolated: false`. With the sandbox

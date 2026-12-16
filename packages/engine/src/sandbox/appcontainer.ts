@@ -336,8 +336,9 @@ export async function runInAppContainer(req: SandboxRequest): Promise<SandboxRes
 
 /**
  * The target inherits this environment from the helper: the minimal Windows one plus LOCALAPPDATA, which CreateProcess
- * needs to set up an AppContainer (without it, it fails with ERROR_ENVVAR_NOT_FOUND). Windows then points LOCALAPPDATA,
- * TEMP and TMP of the AppContainer process at the profile's own folder (removed with the per-run profile).
+ * needs to set up an AppContainer (without it, it fails with ERROR_ENVVAR_NOT_FOUND, seen in CI). Per Microsoft's
+ * documentation Windows then points LOCALAPPDATA/TEMP/TMP of the AppContainer process at the profile's own folder (not
+ * checked by a test here); that folder is removed with the per-run profile.
  */
 export function helperEnv(
   workdir: string,

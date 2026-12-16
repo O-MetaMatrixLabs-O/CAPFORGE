@@ -48,7 +48,8 @@ async function bwrapUsable(): Promise<{ ok: boolean; why: string }> {
     return { ok: false, why: e instanceof Error ? e.message : String(e) };
   }
 }
-// There is no sandbox implementation off Linux (ADR-0014): the corpus is Linux-only by design, not a vacuous pass.
+// This corpus targets bubblewrap and is Linux-only by design, not a vacuous pass. The Windows sandbox (ADR-0015) has its
+// own corpus in windows-escape.test.ts.
 const onLinux = process.platform === "linux";
 const usable = onLinux ? await bwrapUsable() : { ok: false, why: `no sandbox on ${process.platform}` };
 if (onLinux && !usable.ok && (process.env.CI || process.env.CAPFORGE_REQUIRE_SANDBOX_TESTS === "1")) {

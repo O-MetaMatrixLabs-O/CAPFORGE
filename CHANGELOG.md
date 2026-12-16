@@ -4,6 +4,24 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ## [Unreleased]
 
+### Added (Windows sandbox, first slice, 2026-12-16)
+- **Windows execution provider `appcontainer`** (ADR-0015), now the default on Windows. Each call runs in a fresh, per-run AppContainer: Low integrity, no capabilities, and only `internetClient` for the `network` class. A Job Object limits it to 32 processes, plus per-process memory and job-wide CPU time, with kill-on-close and UI restrictions. The process is created suspended, assigned to the job, then resumed. Only the standard handles are inherited. Per-run ACL grants go on the executable, the mounts and the scratch directory, and are removed afterwards.
+  - The Win32 part is a small C# helper (`packages/engine/src/sandbox/windows/capforge-winsandbox.cs`). It is compiled on first use with the `csc.exe` of .NET Framework 4.x that ships with Windows, so there is no binary in the repository and no new dependency.
+  - It fails closed like bubblewrap (`SANDBOX_UNAVAILABLE` / `SANDBOX_FAILED`).
+- `capforge doctor` and the preflight start the Windows sandbox once and refuse with the reason if it does not work. `doctor` warns when a tool is found but does not run inside the sandbox. `demo` and the dashboard's environment check name the Windows sandbox.
+- Tests:
+  - `tests/sandbox/windows-escape.test.ts`: 17 cases on a real Windows runner, with "teeth" wherever safe, refusing to skip in CI.
+  - `packages/engine/src/appcontainer.test.ts`: 21 platform-independent cases.
+  - The existing Windows CI job runs both, plus a doctor self-check and an informational sandboxed demo. No new CI job was added.
+- **Not done (see ADR-0015):**
+  - Files Windows grants to ALL APPLICATION PACKAGES (System32, Program Files) stay readable.
+  - Host ACLs are modified during a call.
+  - Chocolatey `.exe` shims (so jq and sqlite3 from Chocolatey) do not run inside the sandbox yet.
+  - No PE dependency resolution.
+  - Node.js targets cannot spawn children inside it.
+  - No syscall filter.
+  - Tested only on GitHub's windows-latest runner as admin.
+
 ### Added (clean, easy-to-use dashboard, 2026-12-03)
 - **Forge dashboard rebuilt** (`apps/forge`), read-only, real data only. Pages: Overview (health, sandbox, packages, recent calls, environment checks), Packages (search, permission-class badges, validation, binary pin), Package detail (operations with schemas, permission class, approval requirement, validation cases pass/fail per operation, checksum and pin details, known limitations, the commands to use it), Activity (REST and MCP audit logs merged, outcome, permission class, sandbox provider and isolated flag, filters, hash-chain verdict per log) and Status (the status matrix plus which dashboard modules are real). The eight modules with no backend are listed collapsed as Planned and are never links.
 - Design system in one stylesheet: colour, spacing and type tokens; text, muted and accent colours checked against WCAG AA in a unit test; visible keyboard focus, skip link, tone never conveyed by colour alone (glyph plus text); layout holds down to 800 px wide (sidebar becomes a top bar below 980 px).

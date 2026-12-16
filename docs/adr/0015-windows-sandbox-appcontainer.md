@@ -1,0 +1,168 @@
+# 0015. Windows OS sandbox: per-run AppContainer + Job Object (first slice)
+
+- Status: Accepted (first slice implemented; gaps below are open)
+- Date: 2026-12-16
+- Relates to: [ADR-0013](0013-os-sandbox-bubblewrap.md) (Linux sandbox), [ADR-0014](0014-windows-sandbox-research.md) (research
+  this follows)
+
+## Context
+ADR-0014 recommended prototyping AppContainer + Job Object behind the existing `ExecutionProvider` interface. Until now
+every target call on Windows was refused unless the operator switched the sandbox off. The project owner prioritises
+Windows over macOS.
+
+## Decision
+On Windows the default execution provider is `appcontainer` (`packages/engine/src/sandbox/appcontainer.ts`). Linux keeps
+bubblewrap unchanged; macOS keeps refusing (`SANDBOX_UNAVAILABLE`). The opt-out (`CAPFORGE_SANDBOX=off`,
+`--no-sandbox`) is unchanged.
+
+**Helper.** The Win32 calls Node cannot make go through one small C# program,
+`packages/engine/src/sandbox/windows/capforge-winsandbox.cs`. It is compiled on first use by the `csc.exe` of .NET
+Framework 4.x (in `%SystemRoot%\Microsoft.NET\Framework64\v4.0.30319`, part of Windows 10/11), so the repository holds
+no binary and there is no new dependency or paid tool. The compiled helper is cached as
+`~/.capforge/sandbox-helper/capforge-winsandbox-<hash>.exe` (or `$CAPFORGE_HOME/sandbox-helper`), where the hash covers the
+source and the compiler path. It is written in C# 5 because that is what this compiler accepts.
+
+**One call, step by step.**
+1. Node creates a scratch directory (the target's working directory) and a separate control directory for the helper's
+   status file. The control directory is never granted to the target, so the target cannot forge the status.
+2. The helper creates a **fresh AppContainer profile per call** (`CAPFORGE.Run.<16 hex>`). The process token is Low
+   integrity with **no capabilities**. A call whose operation holds the `network` permission class gets exactly one
+   capability, `internetClient`.
+3. ACL grants for the run's AppContainer SID: read/execute on the executable (and on its real path if it is a link) and on
+   `extraReadOnly` paths; read or modify on each workspace mount, following its mode; modify on the scratch directory.
+   A read-only grant is skipped when the file's ACL already lets ALL APPLICATION PACKAGES (S-1-15-2-1) read and execute it,
+   as for System32. Those files usually belong to TrustedInstaller, so they could not be changed anyway (this was the first
+   CI failure).
+4. A Job Object is created with:
+   - at most `SANDBOX_MAX_PROCESSES` (32) active processes, the same number bwrap uses;
+   - a per-process committed-memory limit (`maxMemoryBytes`);
+   - a job-wide user-mode CPU-time limit (`cpuSeconds`);
+   - kill-on-close and die-on-unhandled-exception;
+   - all eight basic UI restrictions;
+   - no breakaway.
+5. The target is created **suspended** in the AppContainer with `CreateProcess` and `PROC_THREAD_ATTRIBUTE_SECURITY_CAPABILITIES`.
+   Only the three standard handles are inherited (`PROC_THREAD_ATTRIBUTE_HANDLE_LIST`). The target is assigned to the job
+   and only then resumed. If any step fails, nothing is resumed.
+6. The helper enforces the wall-clock timeout itself by terminating the job, so grandchildren die too. Node keeps a
+   backstop timer (timeout + 15 s).
+7. Afterwards the job is terminated and closed, the grants are removed, and the profile is deleted. If the helper was killed
+   before it could clean up (for example on the output cap), Node runs the helper's `--cleanup` mode.
+
+**Environment.** The minimal Windows environment of the `process` provider, plus `LOCALAPPDATA`. Without
+`LOCALAPPDATA`, `CreateProcess` fails with `ERROR_ENVVAR_NOT_FOUND` (203) when it sets up the AppContainer; this was the
+second CI failure.
+
+**Fail closed.** Each of the following throws `SANDBOX_UNAVAILABLE` or `SANDBOX_FAILED`, and the target never runs
+unsandboxed:
+- not Windows;
+- no `csc.exe`;
+- the helper does not compile or cannot be started;
+- any stage fails: profile, grant, job, launch, assign;
+- the status file does not show that the target started.
+
+**Audit.** Every execution records `sandbox.provider: "appcontainer"`, `isolated: true`, `seccomp: false`, the mounts,
+and a note on what it does not hide. The provider declares the guarantees `no-shell`, `minimal-env`, `scratch-cwd`,
+`timeout`, `rlimits` and `no-network`. It deliberately does **not** claim `fs-minimal`, `fs-readonly`, `pid-isolation` or
+`seccomp`.
+
+**CLI.**
+- `capforge doctor` and the preflight of `forge`, `serve` and `demo` start the sandbox once (`cmd.exe /d /c exit 0`) and
+  refuse with the reason if it does not work.
+- `doctor` warns when a target is found but does not run inside the sandbox.
+- The dashboard's environment check reports whether `csc.exe` was found.
+
+## Verification (what was actually run)
+Everything below was run **only on GitHub's `windows-latest` runner** (Windows Server 2025 Datacenter 10.0.26100, image
+`windows-2025-vs2026`, x64, Node 24, as the runner's administrator account), in CI on PR #14. Nothing was run on a Windows
+10/11 desktop, on ARM64, as a standard (non-admin) user, with Node 22 on Windows, or under AppLocker/WDAC policies.
+
+`tests/sandbox/windows-escape.test.ts` contains 17 cases. On Windows in CI it refuses to skip. Where it is safe, it repeats
+the attempt with the sandbox off, and that repeat must succeed, so a missing sandbox cannot pass ("teeth"). The cases check
+that the target:
+- **runs and is observable:** output and exit code are captured and the sandbox report is correct; stdin passes through.
+- **cannot read or write outside its grants:** it cannot read a planted secret in the user profile or list that directory
+  (teeth); it cannot write outside its directories (teeth).
+- **uses its own directories correctly:** it writes into its scratch directory, which is then removed. A read-only mount
+  is readable and not writable, and a writable mount is writable. ACL grants are gone from the executable and the
+  workspace afterwards (checked with `icacls`).
+- **has no network unless granted:** it cannot reach a TCP server on 127.0.0.1 (teeth). It gets no HTTPS response from the
+  internet without the network class and does get one with `network: true`.
+- **does not inherit the caller's environment.**
+- **is held by the job limits:**
+  - A 40-deep chain of nested `cmd.exe` fails and a 10-deep chain works (teeth: unsandboxed, 40 works).
+  - The memory limit stops a 768 MiB allocation under a 256 MiB limit (teeth).
+  - The CPU-time limit ends a busy loop long before the wall-clock timeout.
+  - On timeout, a background grandchild that holds the output pipe is killed too: the call returns in about 3 s instead of
+    waiting for the backstop.
+- **fails closed:** a missing executable or mount is `SANDBOX_FAILED`.
+- **known gap, asserted so it stays visible:** it can still read `System32\drivers\etc\hosts`.
+
+Platform-independent unit tests run on Linux and Windows (`packages/engine/src/appcontainer.test.ts`):
+- command-line quoting round-trips through the `CommandLineToArgvW` rules;
+- the grant plan;
+- status-file parsing, which never trusts a partial or forged file;
+- provider selection and guarantees;
+- the refusal off Windows.
+
+The C# source was also compiled locally with Mono `mcs -langversion:5` as a syntax check. That does not exercise any Win32
+call.
+
+The CI step that runs `capforge demo` with the sandbox on is informational (`continue-on-error`). In the run on PR #14,
+jq validation failed 16 of 16 cases inside the sandbox, because the Chocolatey shim could not start the real `jq.exe`
+(see the gaps below).
+
+## Gaps (open; none of these is done)
+- **Filesystem is not minimal.** Everything Windows grants to ALL APPLICATION PACKAGES stays readable: the Windows
+  directory, System32, Program Files, and parts of the registry (HKLM). This is the main difference from bwrap's empty
+  root. LPAC (less-privileged AppContainer), which drops ALL APPLICATION PACKAGES, is the candidate next step. It needs
+  explicit grants for the system DLLs a target loads.
+- **The host's ACLs are changed during a call.** Grants are written to the executable's and the workspace's ACLs and then
+  removed.
+  - **Permission.** This needs permission to change those ACLs (WRITE_DAC). A standard user usually lacks it for tools
+    installed machine-wide outside Program Files (for example under `C:\ProgramData\chocolatey\lib`), so such tools fail
+    closed for that user. This is untested as a non-admin user.
+  - **Crash residue.** If both the helper and Node die mid-call, an ACE for a dead per-run SID and an orphaned profile can
+    remain. There is no sweeper yet.
+  - **Concurrency.** Two concurrent calls that change the same file's ACL can lose each other's ACE, because the DACL is
+    read, modified and written. The affected call then fails closed. It never widens access, but it can leave a dead-SID
+    ACE behind.
+- **Chocolatey shims.** `C:\ProgramData\chocolatey\bin\jq.exe` is a shim that starts `..\lib\jq\tools\jq.exe`, which is not
+  granted, so the shim fails inside the sandbox ("Cannot find file at ..."). This was observed in CI, and `doctor` warns
+  about it. Next step: resolve shims at intake and grant and pin the real executable. Until then, put the real executable
+  on PATH or use a per-user (winget) install.
+- **DLLs next to the executable are not granted.** Only the executable file is granted. A tool that loads DLLs from its
+  own directory (not System32) fails unless that directory is passed as `extraReadOnly`. There is no PE import resolution
+  (the analogue of ADR-0013's ELF closure).
+- **Node.js as a target cannot start child processes inside the sandbox.** In CI, `child_process.spawn` from a sandboxed
+  `node.exe` hung when stdio pipes were used, and `detached` spawns failed with `EPERM`. It was not caused by the job's
+  UI restrictions: removing them changed nothing, so they were restored. The root cause is not established; a plausible
+  suspect is libuv's named pipes in the AppContainer namespace. Native targets that spawn children work (nested
+  `cmd.exe`).
+- **Network.**
+  - Without the `network` class there is no network, including loopback.
+  - With it, the target gets `internetClient` only: internet egress with no allowlist, no private-network
+    (`privateNetworkClientServer`) access, and no loopback.
+  - There is no per-host egress control (the same gap as on Linux).
+- **No syscall filter.** There is no seccomp equivalent. Win32k lockdown, other process mitigation policies, and the
+  child-process restriction attribute are not applied yet.
+- **Limits differ from Linux.**
+  - Memory is committed memory per process, where prlimit `--as` limits address space.
+  - CPU is user-mode time for the whole job, where Linux limits it per process.
+  - There is no open-file limit like prlimit `--nofile`.
+- **Environment.** Microsoft documents that Windows points an AppContainer process's `LOCALAPPDATA`/`TEMP`/`TMP` at the
+  profile's own folder. Our tests do not check this, so a target's temporary files may land there rather than in the
+  scratch directory. Both are removed after the call.
+- **Helper cache.** The cache is writable by the same user. That is the same same-user trust boundary as the rest of
+  CAPFORGE (ADR-0014), but there is no signature check on the cached helper.
+- **Policies.** Machines with AppLocker or WDAC may block an executable compiled into the user profile. The sandbox then
+  fails closed. This is untested.
+- **macOS** still has no sandbox.
+
+## Consequences
+- On Windows the sandbox is now required by default and actually starts on the CI runner. Tool calls that previously were
+  always refused (without `--no-sandbox`) now run isolated when the target is reachable inside the AppContainer, and they
+  are refused with a reason when it is not.
+- jq and sqlite3 installed through Chocolatey do **not** yet run inside the Windows sandbox. The Windows CI job therefore
+  still runs its demo with `--no-sandbox`, plus the informational sandboxed attempt.
+- No separate Windows CI job was added. The existing `windows-latest` job runs the corpus inside `pnpm test` and a doctor
+  self-check, which keeps Windows minutes (billed at 2x on this private repository) to one job per run.
