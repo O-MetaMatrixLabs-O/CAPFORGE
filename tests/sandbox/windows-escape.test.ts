@@ -75,6 +75,8 @@ const cmd = (provider: ExecutionProvider, line: string, extra: Partial<SandboxRe
   run(provider, CMD, ["/d", "/c", line], extra);
 const node = (provider: ExecutionProvider, script: string, extra: Partial<SandboxRequest> = {}) =>
   run(provider, NODE, ["-e", script], extra);
+const diag = (r: SandboxResult) =>
+  `exit=${r.exitCode} timedOut=${r.timedOut} ms=${r.durationMs} stdout=${r.stdout.slice(0, 600)} stderr=${r.stderr.slice(0, 1200)}`;
 const out = (r: SandboxResult) => `${r.stdout}${r.stderr}`;
 const sb = appContainerExecutionProvider;
 const un = unsandboxedExecutionProvider;
@@ -180,8 +182,9 @@ describe.skipIf(!usable.ok)("Windows sandbox corpus (AppContainer + Job Object)"
       "setTimeout(() => { console.log('STARTED=' + kids.filter((k) => k.pid).length); for (const k of kids) k.kill(); process.exit(0); }, 2000);",
     ].join("\n");
     const started = (r: SandboxResult) => Number(/STARTED=(\d+)/.exec(r.stdout)?.[1] ?? "-1");
-    const s = started(await node(sb, script));
-    expect(s).toBeGreaterThanOrEqual(0);
+    const sr = await node(sb, script);
+    const s = started(sr);
+    expect(s, diag(sr)).toBeGreaterThanOrEqual(0);
     expect(s).toBeLessThan(32);
     expect(started(await node(un, script))).toBe(40);
   });
@@ -208,7 +211,7 @@ describe.skipIf(!usable.ok)("Windows sandbox corpus (AppContainer + Job Object)"
       "console.log('GRANDCHILD=' + c.pid); setInterval(() => {}, 1000);",
     ].join("\n");
     const r = await node(sb, script, { limits: { ...limits, timeoutMs: 3_000 } });
-    expect(r.timedOut).toBe(true);
+    expect(r.timedOut, diag(r)).toBe(true);
     const pid = Number(/GRANDCHILD=(\d+)/.exec(r.stdout)?.[1] ?? "0");
     expect(pid).toBeGreaterThan(0);
     await new Promise((res) => setTimeout(res, 500));
