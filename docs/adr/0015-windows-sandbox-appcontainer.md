@@ -156,6 +156,17 @@ jq validation failed 16 of 16 cases inside the sandbox, because the Chocolatey s
   CAPFORGE (ADR-0014), but there is no signature check on the cached helper.
 - **Policies.** Machines with AppLocker or WDAC may block an executable compiled into the user profile. The sandbox then
   fails closed. This is untested.
+- **UI restrictions are applied, but untested.** All eight basic job UI restrictions are set (clipboard, global atoms,
+  desktop switching, system parameters, display settings, exit windows, handles). No test checks that they take effect.
+  They were removed once during debugging, on the wrong guess that they caused the Node child-process failure above.
+  Removing them changed nothing, so they were restored in the next commit.
+- **Audit-log file lock on Windows (fixed here, outside the sandbox).** Creating the lock file while another process is
+  deleting it fails on Windows with `EPERM` rather than `EEXIST`. The lock treated that as fatal, and one CI run of this
+  PR failed that way in `audit-concurrency.test.ts`. The lock now retries `EPERM`/`EACCES` on Windows until its timeout.
+- **Internet-dependent test.** The "internet with `network: true`" case needs outbound HTTPS from the runner. One CI run
+  failed with no HTTP response. If that happens again, the test now also runs the request unsandboxed and prints both
+  results, so a runner without internet can be told apart from a sandbox failure. It still fails either way; the cause of
+  that one failure was not established.
 - **macOS** still has no sandbox.
 
 ## Consequences
