@@ -161,7 +161,17 @@ describe.skipIf(!usable.ok)("Windows sandbox corpus (AppContainer + Job Object)"
     expect(denied.stdout).not.toMatch(/HTTP:[1-5]\d\d/);
     expect(denied.exitCode).not.toBe(0);
     const allowed = await run(sb, CURL, args, { network: true });
-    expect(allowed.stdout).toMatch(/HTTP:[1-5]\d\d/);
+    if (!/HTTP:[1-5]\d\d/.test(allowed.stdout)) {
+      // No response even with the capability. If the same request fails without any sandbox, the runner has no internet
+      // and this half of the test cannot say anything about the sandbox; report that instead of blaming the sandbox.
+      const control = await run(un, CURL, args);
+      console.warn(
+        `[windows sandbox corpus] network: true gave no HTTP response; unsandboxed control: ${diag(control)}`,
+      );
+      expect(allowed.stdout, `sandboxed: ${diag(allowed)}; unsandboxed control: ${diag(control)}`).toMatch(
+        /HTTP:[1-5]\d\d/,
+      );
+    }
     expect(allowed.sandbox.network).toBe(true);
   });
 
