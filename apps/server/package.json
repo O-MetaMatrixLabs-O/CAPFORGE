@@ -17,6 +17,6 @@
     "@capforge/capability-spec": "workspace:*",
     "@capforge/engine": "workspace:*",
     "@capforge/registry": "workspace:*",
-    "fastify": "5.12.8"
+    "fastify": "5.12.9"
   }
 }

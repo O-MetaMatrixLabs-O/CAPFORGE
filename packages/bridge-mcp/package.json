@@ -14,9 +14,9 @@
   "dependencies": {
     "@capforge/capability-spec": "workspace:*",
     "@capforge/engine": "workspace:*",
-    "@modelcontextprotocol/server": "2.4.0"
+    "@modelcontextprotocol/server": "2.5.0"
   },
   "devDependencies": {
-    "@modelcontextprotocol/client": "2.4.0"
+    "@modelcontextprotocol/client": "2.5.0"
   }
 }
