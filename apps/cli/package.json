@@ -18,6 +18,6 @@
     "@capforge/capability-spec": "workspace:*",
     "@capforge/engine": "workspace:*",
     "@capforge/registry": "workspace:*",
-    "@modelcontextprotocol/client": "2.4.0"
+    "@modelcontextprotocol/client": "2.5.0"
   }
 }
