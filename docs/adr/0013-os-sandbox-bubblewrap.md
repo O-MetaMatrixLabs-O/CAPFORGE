@@ -42,7 +42,7 @@ Pi); nothing paid; must be testable in GitHub Actions; fail closed.
    - `--unshare-all --unshare-user` (network shared back only for the `network` permission class), `--disable-userns`,
      `--cap-drop ALL`, `--die-with-parent`, `--new-session`, `--clearenv` plus a fixed environment;
    - a classic seccomp-BPF filter (`sandbox/seccomp.ts`, generated in-process, no libseccomp) that returns EPERM for
-     51 syscalls (ptrace, process_vm_*, bpf, perf_event_open, userfaultfd, io_uring, keyrings, mount/namespace calls,
+     51 syscalls on x86_64, 48 on aarch64 (iopl, ioperm, uselib do not exist on arm64; verified on a Raspberry Pi 5) (ptrace, process_vm_*, bpf, perf_event_open, userfaultfd, io_uring, keyrings, mount/namespace calls,
      kexec, modules, reboot, clock setters, handle opens, chroot, personality…), refuses the x32 ABI and kills foreign
      architectures;
    - `prlimit` *inside* the sandbox: address space, CPU seconds, 64 open files, no core dumps and at most 32 processes.
