@@ -63,7 +63,11 @@ export async function withFileLock<T>(path: string, fn: () => Promise<T>, opts: 
       }
       break;
     } catch (e) {
-      if ((e as NodeJS.ErrnoException).code !== "EEXIST") throw e;
+      // EEXIST: another holder has the lock. On Windows, creating the lock while another process is deleting it (it is
+      // "delete pending") fails with EPERM/EACCES instead of EEXIST; treat that as busy and retry, bounded by the timeout.
+      const code = (e as NodeJS.ErrnoException).code;
+      const busy = code === "EEXIST" || (process.platform === "win32" && (code === "EPERM" || code === "EACCES"));
+      if (!busy) throw e;
     }
     const staleContent = await isStale(lockPath, staleMs);
     if (staleContent !== null) {

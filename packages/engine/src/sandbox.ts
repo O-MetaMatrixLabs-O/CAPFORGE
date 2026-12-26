@@ -42,7 +42,10 @@ export interface SandboxRequest {
 /** What isolation actually applied to one execution; recorded in the audit log. */
 export interface SandboxReport {
   provider: string;
-  /** True only when an OS sandbox (namespaces + minimal filesystem) was in force. */
+  /**
+   * True only when an OS sandbox was in force: bubblewrap namespaces + minimal filesystem on Linux, a per-run
+   * AppContainer + Job Object on Windows (see `note` for what that one does not hide).
+   */
   isolated: boolean;
   network: boolean;
   seccomp: boolean;

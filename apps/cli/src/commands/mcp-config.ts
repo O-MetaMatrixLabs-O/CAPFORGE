@@ -70,11 +70,11 @@ Options:
   --format <f>     claude-desktop (default), cursor (same shape) or vscode (\`servers\` key, \`type: stdio\`)
   --name <server>  key to use under mcpServers (default: capforge-<target>)
   --grant, --allow, --approve, --workspace   passed through to \`capforge serve\` (least privilege by default)
-  --no-sandbox     add --no-sandbox to the launched command (development only; needed on Windows/macOS)
+  --no-sandbox     add --no-sandbox to the launched command (development only; needed on macOS)
   --home <dir>     state directory (default: $CAPFORGE_HOME or ~/.capforge/cli)
 
-On Windows and macOS there is no OS sandbox yet: without --no-sandbox the server starts but refuses every tool call, so
-a note on stderr tells you. Verify the config file location against your client's current documentation.
+On macOS there is no OS sandbox yet: without --no-sandbox the server starts but refuses every tool call, so a note on
+stderr tells you. On Windows the sandbox is an AppContainer + Job Object (first slice, ADR-0015). Verify the config file location against your client's current documentation.
 Exit: 0 ok, 2 usage, 4 package not found.`,
   async run(args, ctx: CliContext) {
     const { values, positionals } = parseArgs({
@@ -130,7 +130,12 @@ Exit: 0 ok, 2 usage, 4 package not found.`,
     });
     ctx.io.out(`${JSON.stringify(config, null, 2)}\n`);
     ctx.io.err(`${configFileHint(format, ctx.platform)}\n`);
-    if (ctx.platform !== "linux" && values["no-sandbox"] !== true && ctx.env.CAPFORGE_SANDBOX !== "off") {
+    if (
+      ctx.platform !== "linux" &&
+      ctx.platform !== "win32" &&
+      values["no-sandbox"] !== true &&
+      ctx.env.CAPFORGE_SANDBOX !== "off"
+    ) {
       ctx.io.err(
         `Note: there is no OS sandbox on ${ctx.platform} yet, so this server would refuse every tool call. For development only, re-run with --no-sandbox ` +
           `(targets then run unisolated with your permissions; every call is audited as such).\n`,

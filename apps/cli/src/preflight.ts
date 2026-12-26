@@ -46,6 +46,17 @@ export async function preflightSandbox(ctx: CliContext, mode: SandboxMode): Prom
     );
     return;
   }
+  if (ctx.platform === "win32") {
+    const probe = await probeSandbox("win32");
+    if (!probe.ok) {
+      throw new CliError(
+        probe.code,
+        `the OS sandbox (AppContainer + Job Object) could not start on ${ctx.platform}: ${probe.message}`,
+        sandboxUnavailableAdvice("win32", false),
+      );
+    }
+    return;
+  }
   if (ctx.platform !== "linux") {
     throw new CliError(
       "SANDBOX_UNAVAILABLE",

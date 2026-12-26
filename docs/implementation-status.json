@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-03",
+  "updated": "2026-12-16",
   "legend": {
     "Planned": "Designed or listed; no code.",
     "In research": "Being investigated; no committed design.",
@@ -247,7 +247,7 @@
     },
     {
       "area": "Security",
-      "feature": "OS sandbox on macOS, Windows, 32-bit ARM (calls are refused unless CAPFORGE_SANDBOX=off)",
+      "feature": "OS sandbox on macOS and 32-bit ARM (calls are refused unless CAPFORGE_SANDBOX=off)",
       "status": "Planned",
       "where": "docs/adr/0013-os-sandbox-bubblewrap.md"
     },
@@ -415,9 +415,21 @@
     },
     {
       "area": "Platform",
-      "feature": "Windows OS sandbox (AppContainer + Job Object candidate; research only, nothing built)",
-      "status": "In research",
-      "where": "docs/adr/0014-windows-sandbox-research.md"
+      "feature": "Windows OS sandbox: per-run AppContainer + Job Object (no capabilities unless network; 32 processes, memory, CPU time, kill-on-close; fail closed). First slice: files readable by ALL APPLICATION PACKAGES stay readable, host ACLs are changed during a call, no syscall filter (ADR-0015). Tested on the GitHub windows-latest runner only",
+      "status": "Tested",
+      "where": "packages/engine/src/sandbox/appcontainer.ts, tests/sandbox/windows-escape.test.ts, docs/adr/0015-windows-sandbox-appcontainer.md"
+    },
+    {
+      "area": "Platform",
+      "feature": "Windows: jq and sqlite3 inside the Windows sandbox (Chocolatey .exe shims cannot start the real tool there; shim resolution at intake is next)",
+      "status": "In development",
+      "where": "docs/adr/0015-windows-sandbox-appcontainer.md"
+    },
+    {
+      "area": "Platform",
+      "feature": "Windows sandbox on Windows 10/11 desktops, ARM64, as a standard (non-admin) user",
+      "status": "Planned",
+      "where": "docs/adr/0015-windows-sandbox-appcontainer.md"
     },
     {
       "area": "Platform",

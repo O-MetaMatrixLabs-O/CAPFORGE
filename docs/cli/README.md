@@ -32,9 +32,12 @@ Every command has `--help`. Common flags: `--json` (machine-readable output wher
 
 ## Sandbox and `--no-sandbox`
 
-Targets run inside bubblewrap on Linux ([ADR-0013](../adr/0013-os-sandbox-bubblewrap.md)). **Windows and macOS have no
-sandbox yet** ([ADR-0014](../adr/0014-windows-sandbox-research.md) records the research). There the CLI refuses to run a
-target and says so up front, unless you pass `--no-sandbox` (or set `CAPFORGE_SANDBOX=off`). That runs the real tool as an
+Targets run inside bubblewrap on Linux ([ADR-0013](../adr/0013-os-sandbox-bubblewrap.md)) and inside a per-run
+AppContainer + Job Object on Windows ([ADR-0015](../adr/0015-windows-sandbox-appcontainer.md); a first slice, tested only on
+GitHub's Windows runner; files Windows lets every app container read, such as System32, stay readable). On Windows,
+`doctor` and the preflight start the sandbox once and refuse with the reason if it does not work, and `doctor` warns
+when a tool is found but cannot run inside it (Chocolatey's `.exe` shims, for now). **macOS has no sandbox yet**: there
+the CLI refuses to run a target and says so up front, unless you pass `--no-sandbox` (or set `CAPFORGE_SANDBOX=off`). That runs the real tool as an
 ordinary child process with your permissions: no filesystem or network isolation. The flag is loud (a warning on stderr,
 `sandbox.mode: off` in `/api/health`, and the sandbox report in every audit record says `isolated: false`). `mcp-config`
 only puts `--no-sandbox` into the config when you ask for it, and warns when you do.

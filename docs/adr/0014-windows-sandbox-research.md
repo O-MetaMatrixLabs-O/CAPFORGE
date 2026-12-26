@@ -1,6 +1,7 @@
 # 0014. Windows: no OS sandbox yet; research notes and direction
 
-- Status: Proposed (research only, nothing implemented)
+- Status: Superseded in part by [ADR-0015](0015-windows-sandbox-appcontainer.md) (2026-12-16: AppContainer + Job Object first
+  slice implemented). The research notes below are kept as written; statements that "nothing is built" describe 2026-12-03.
 - Date: 2026-12-03
 - Relates to: [ADR-0013](0013-os-sandbox-bubblewrap.md)
 

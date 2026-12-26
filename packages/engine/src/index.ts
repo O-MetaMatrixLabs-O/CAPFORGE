@@ -8,6 +8,7 @@ export * from "./intake.ts";
 export * from "./interfaces.ts";
 export * from "./jq-filter.ts";
 export * from "./policy.ts";
+export * from "./sandbox/appcontainer.ts";
 export * from "./sandbox/bwrap.ts";
 export * from "./sandbox/elf.ts";
 export * from "./sandbox/provider.ts";

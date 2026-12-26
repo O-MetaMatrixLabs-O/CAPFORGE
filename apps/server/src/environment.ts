@@ -53,7 +53,17 @@ export async function environmentView(home: string): Promise<EnvironmentView> {
       id: "sandbox",
       level: "ok",
       message: `Sandbox required and available (${sb.detail})`,
-      hint: "This only checks that bubblewrap is installed. Run `capforge doctor` to start the sandbox once and confirm it works.",
+      hint:
+        platform() === "win32"
+          ? "This only checks that csc.exe (.NET Framework 4.x) is present. Run `capforge doctor` to start the sandbox once and confirm it works."
+          : "This only checks that bubblewrap is installed. Run `capforge doctor` to start the sandbox once and confirm it works.",
+    });
+  } else if (platform() === "win32") {
+    checks.push({
+      id: "sandbox",
+      level: "fail",
+      message: `Sandbox required but not available: ${sb.detail}`,
+      hint: "Run `capforge doctor` for details.",
     });
   } else if (platform() === "linux") {
     checks.push({

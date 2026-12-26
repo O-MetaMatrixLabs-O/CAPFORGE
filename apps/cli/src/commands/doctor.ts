@@ -84,6 +84,7 @@ export async function collectChecks(ctx: CliContext, home: string): Promise<Chec
     try {
       const t = await intakeLocalCli({ kind: "local-cli", command: profile.target.command });
       let version = "";
+      let failedInSandbox = "";
       if (sandboxOk || mode === "off") {
         try {
           const r = await defaultExecutionProvider()
@@ -94,9 +95,28 @@ export async function collectChecks(ctx: CliContext, home: string): Promise<Chec
             })
             .catch(() => undefined);
           version = r?.stdout.trim().split(/\r?\n/)[0] ?? "";
+          if (r && r.exitCode !== 0 && mode !== "off") {
+            failedInSandbox = (r.stdout + r.stderr).trim().split(/\r?\n/)[0] ?? `exit ${r.exitCode}`;
+          }
         } catch {
           /* version is informational */
         }
+      }
+      if (failedInSandbox) {
+        add({
+          id: `target:${name}`,
+          level: "warn",
+          message: `${name} found at ${t.executablePath}, but it did not run inside the sandbox: ${failedInSandbox.slice(0, 120)}`,
+          details:
+            ctx.platform === "win32"
+              ? [
+                  "Chocolatey installs .exe shims that start the real program from a path the sandbox does not grant.",
+                  "Put the real program first on PATH (for example C:\\ProgramData\\chocolatey\\lib\\jq\\tools), or use a",
+                  "per-user install (winget), then run capforge doctor again. See docs/adr/0015-windows-sandbox-appcontainer.md.",
+                ]
+              : ["Run it by hand to see why, then run capforge doctor again."],
+        });
+        continue;
       }
       add({
         id: `target:${name}`,
@@ -124,6 +144,25 @@ async function checkSandbox(ctx: CliContext, mode: "required" | "off", add: (c: 
       details: [
         "Remove CAPFORGE_SANDBOX (or --no-sandbox) unless you are developing. Every audit record says isolated: false.",
       ],
+    });
+    return false;
+  }
+  if (ctx.platform === "win32") {
+    const probe = await probeSandbox("win32");
+    if (probe.ok) {
+      add({
+        id: "sandbox",
+        level: "ok",
+        message:
+          "sandbox self-test passed: AppContainer + Job Object (first slice; ADR-0015 lists what it does not cover)",
+      });
+      return true;
+    }
+    add({
+      id: "sandbox",
+      level: "fail",
+      message: `sandbox unavailable on win32: ${probe.message}`,
+      details: sandboxUnavailableAdvice("win32", false),
     });
     return false;
   }
@@ -206,8 +245,8 @@ Options:
   --home <dir>   state directory to check (default: $CAPFORGE_HOME or ~/.capforge/cli)
 
 Levels: ok, warn (something optional or a known platform gap), FAIL (CAPFORGE cannot work as configured).
-On Linux the sandbox is tested by actually starting it. On Windows and macOS no sandbox exists yet: that is a warning,
-and \`--no-sandbox\` (development only) is the way to run targets there.
+On Linux and Windows the sandbox is tested by actually starting it (bubblewrap; AppContainer + Job Object). On macOS
+no sandbox exists yet: that is a warning, and \`--no-sandbox\` (development only) is the way to run targets there.
 Exit: 0 all fine (warnings allowed), 3 a check failed (or any warning with --strict).`,
   async run(args, ctx) {
     const { values } = parseArgs({

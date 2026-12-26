@@ -1,0 +1,234 @@
+/**
+ * Windows sandbox corpus (ADR-0015): the AppContainer + Job Object provider on a real Windows machine. Targets are
+ * programs every Windows install has (cmd.exe, curl.exe from System32) plus the node.exe running the tests.
+ *
+ * Teeth: where it is safe, the same attempt also runs with the sandbox disabled (the `process` provider) and must
+ * SUCCEED there, so a missing sandbox cannot pass. On Windows in CI (CI or CAPFORGE_REQUIRE_SANDBOX_TESTS=1) the suite
+ * fails instead of skipping when the sandbox cannot start. Off Windows it is skipped: there is nothing to test.
+ */
+import { execFileSync } from "node:child_process";
+import { existsSync } from "node:fs";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { createServer, type Server } from "node:net";
+import { homedir, tmpdir } from "node:os";
+import { join } from "node:path";
+import {
+  appContainerExecutionProvider,
+  type ExecutionProvider,
+  probeSandbox,
+  type SandboxRequest,
+  type SandboxResult,
+  unsandboxedExecutionProvider,
+} from "@capforge/engine";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+
+const onWindows = process.platform === "win32";
+const SYSTEM32 = join(process.env.SystemRoot ?? "C:\\Windows", "System32");
+const CMD = join(SYSTEM32, "cmd.exe");
+const CURL = join(SYSTEM32, "curl.exe");
+const NODE = process.execPath;
+
+const usable = onWindows ? await probeSandbox("win32") : { ok: false as const, code: "", message: "not Windows" };
+if (onWindows && !usable.ok && (process.env.CI || process.env.CAPFORGE_REQUIRE_SANDBOX_TESTS === "1")) {
+  throw new Error(`Windows sandbox tests cannot run in CI: ${usable.message}. Refusing to pass vacuously.`);
+}
+if (onWindows && !usable.ok) console.warn(`[windows sandbox corpus] SKIPPED locally: ${usable.message}`);
+
+const limits = { timeoutMs: 15_000, maxOutputBytes: 256 * 1024, maxMemoryBytes: 512 * 1024 * 1024, cpuSeconds: 10 };
+const SECRET = `capforge-secret-${process.pid}-${Date.now()}`;
+let secretDir = "";
+let workspace = "";
+let server: Server;
+let port = 0;
+let connections = 0;
+
+beforeAll(async () => {
+  if (!usable.ok) return;
+  secretDir = await mkdtemp(join(homedir(), ".capforge-escape-"));
+  await writeFile(join(secretDir, "secret.txt"), `${SECRET}\r\n`);
+  workspace = await mkdtemp(join(tmpdir(), "capforge-escape-ws-"));
+  await writeFile(join(workspace, "data.txt"), "workspace data\r\n");
+  server = createServer((s) => {
+    connections++;
+    s.end("hello\n");
+  });
+  await new Promise<void>((r) => server.listen(0, "127.0.0.1", () => r()));
+  port = (server.address() as { port: number }).port;
+});
+
+afterAll(async () => {
+  if (!usable.ok) return;
+  server?.close();
+  await rm(secretDir, { recursive: true, force: true });
+  await rm(workspace, { recursive: true, force: true });
+});
+
+const run = (
+  provider: ExecutionProvider,
+  executable: string,
+  args: string[],
+  extra: Partial<SandboxRequest> = {},
+): Promise<SandboxResult> => provider.run({ executable, args, limits, ...extra });
+// cmd.exe does not understand backslash-escaped quotes, so command lines below avoid embedded quotes; the paths
+// involved (profile, temp, System32) contain no spaces on the Windows CI runner.
+const cmd = (provider: ExecutionProvider, line: string, extra: Partial<SandboxRequest> = {}) =>
+  run(provider, CMD, ["/d", "/c", line], extra);
+const node = (provider: ExecutionProvider, script: string, extra: Partial<SandboxRequest> = {}) =>
+  run(provider, NODE, ["-e", script], extra);
+const diag = (r: SandboxResult) =>
+  `exit=${r.exitCode} timedOut=${r.timedOut} ms=${r.durationMs} stdout=${r.stdout.slice(0, 600)} stderr=${r.stderr.slice(0, 1200)}`;
+const out = (r: SandboxResult) => `${r.stdout}${r.stderr}`;
+const sb = appContainerExecutionProvider;
+const un = unsandboxedExecutionProvider;
+/** Per-run AppContainer SIDs (S-1-15-2- followed by seven sub-authorities); excludes ALL APPLICATION PACKAGES. */
+const RUN_SID = /S-1-15-2-\d+-\d+-\d+-\d+-\d+-\d+-\d+/;
+const acl = (p: string) => execFileSync(join(SYSTEM32, "icacls.exe"), [p], { encoding: "utf8" });
+
+describe.skipIf(!usable.ok)("Windows sandbox corpus (AppContainer + Job Object)", () => {
+  it("runs a program, captures output and exit code, and reports the sandbox", async () => {
+    const r = await cmd(sb, "echo hello-from-sandbox& exit 7");
+    expect(r.stdout).toContain("hello-from-sandbox");
+    expect(r.exitCode).toBe(7);
+    expect(r.sandbox).toMatchObject({ provider: "appcontainer", isolated: true, network: false, seccomp: false });
+    expect(r.resourceLimitsApplied).toBe(true);
+  });
+
+  it("passes stdin through", async () => {
+    const r = await run(sb, NODE, ["-e", "process.stdin.pipe(process.stdout)"], { stdin: "piped-input" });
+    expect(r.stdout).toContain("piped-input");
+  });
+
+  it("cannot read a planted secret in the user profile (teeth: unsandboxed can)", async () => {
+    const line = `type ${join(secretDir, "secret.txt")}`;
+    expect(out(await cmd(sb, line, { mounts: [{ path: workspace, writable: false }] }))).not.toContain(SECRET);
+    expect(out(await cmd(un, line))).toContain(SECRET);
+  });
+
+  it("cannot list the user profile directory (teeth: unsandboxed can)", async () => {
+    const line = `dir /b ${secretDir}`;
+    expect(out(await cmd(sb, line))).not.toContain("secret.txt");
+    expect(out(await cmd(un, line))).toContain("secret.txt");
+  });
+
+  it("cannot write outside its directories (teeth: unsandboxed can)", async () => {
+    const target = join(secretDir, "written-by-target.txt");
+    await cmd(sb, `echo pwned> ${target}`, { mounts: [{ path: workspace, writable: true }] });
+    expect(existsSync(target)).toBe(false);
+    await cmd(un, `echo pwned> ${target}`);
+    expect(existsSync(target)).toBe(true);
+    await rm(target);
+  });
+
+  it("writes into its scratch directory, which is removed afterwards", async () => {
+    const r = await cmd(sb, "echo scratch-ok> s.txt && type s.txt && cd");
+    expect(r.stdout).toContain("scratch-ok");
+    const cwd = r.stdout.trim().split(/\r?\n/).at(-1) ?? "";
+    expect(cwd).toMatch(/capforge-run-/);
+    expect(existsSync(cwd)).toBe(false);
+  });
+
+  it("a read-only mount is readable but not writable; a writable mount is writable", async () => {
+    const ro = await cmd(sb, `type ${join(workspace, "data.txt")} & echo x> ${join(workspace, "ro-write.txt")}`, {
+      mounts: [{ path: workspace, writable: false }],
+    });
+    expect(ro.stdout).toContain("workspace data");
+    expect(existsSync(join(workspace, "ro-write.txt"))).toBe(false);
+    await cmd(sb, `echo rw-ok> ${join(workspace, "rw-write.txt")}`, {
+      mounts: [{ path: workspace, writable: true }],
+    });
+    expect(await readFile(join(workspace, "rw-write.txt"), "utf8")).toContain("rw-ok");
+  });
+
+  it("removes its ACL grants from the executable and the workspace afterwards", async () => {
+    await node(sb, "0", { mounts: [{ path: workspace, writable: true }] });
+    expect(acl(workspace)).not.toMatch(RUN_SID);
+    expect(acl(NODE)).not.toMatch(RUN_SID);
+  });
+
+  it("cannot reach a server on 127.0.0.1 (teeth: unsandboxed can)", async () => {
+    const before = connections;
+    const url = `http://127.0.0.1:${port}/`;
+    const r = await run(sb, CURL, ["-sS", "--max-time", "5", url]);
+    expect(r.stdout).not.toContain("hello");
+    expect(connections).toBe(before);
+    await run(un, CURL, ["-sS", "--max-time", "5", url]);
+    expect(connections).toBe(before + 1);
+  });
+
+  it("has no internet without the network class, and gets it with network: true (internetClient)", async () => {
+    const args = ["-sS", "--max-time", "10", "-o", "NUL", "-w", "HTTP:%{http_code}", "https://www.microsoft.com/"];
+    const denied = await run(sb, CURL, args);
+    expect(denied.stdout).not.toMatch(/HTTP:[1-5]\d\d/);
+    expect(denied.exitCode).not.toBe(0);
+    const allowed = await run(sb, CURL, args, { network: true });
+    if (!/HTTP:[1-5]\d\d/.test(allowed.stdout)) {
+      // No response even with the capability. If the same request fails without any sandbox, the runner has no internet
+      // and this half of the test cannot say anything about the sandbox; report that instead of blaming the sandbox.
+      const control = await run(un, CURL, args);
+      console.warn(
+        `[windows sandbox corpus] network: true gave no HTTP response; unsandboxed control: ${diag(control)}`,
+      );
+      expect(allowed.stdout, `sandboxed: ${diag(allowed)}; unsandboxed control: ${diag(control)}`).toMatch(
+        /HTTP:[1-5]\d\d/,
+      );
+    }
+    expect(allowed.sandbox.network).toBe(true);
+  });
+
+  it("does not inherit the caller's environment", async () => {
+    process.env.CAPFORGE_SECRET_PROBE = SECRET;
+    try {
+      expect(out(await cmd(sb, "set"))).not.toContain(SECRET);
+    } finally {
+      delete process.env.CAPFORGE_SECRET_PROBE;
+    }
+  });
+
+  it("caps the number of processes at 32: a 40-deep chain of cmd.exe fails, a 10-deep one works (teeth: unsandboxed 40 works)", async () => {
+    // Each cmd waits for the next one, so a chain of N keeps N processes alive at once.
+    const chain = (n: number) => `${"cmd /d /c ".repeat(n - 1)}echo deep-end`;
+    const deep = await cmd(sb, chain(40));
+    expect(deep.stdout, diag(deep)).not.toContain("deep-end");
+    const shallow = await cmd(sb, chain(10));
+    expect(shallow.stdout, diag(shallow)).toContain("deep-end");
+    expect((await cmd(un, chain(40))).stdout).toContain("deep-end");
+  });
+
+  it("enforces the memory limit (teeth: unsandboxed allocates)", async () => {
+    const script =
+      "const a = []; for (let i = 0; i < 24; i++) a.push(Buffer.alloc(32 * 1024 * 1024, 1)); console.log('ALLOC_OK');";
+    const small = { ...limits, maxMemoryBytes: 256 * 1024 * 1024 };
+    expect((await node(sb, script, { limits: small })).stdout).not.toContain("ALLOC_OK");
+    expect((await node(un, script, { limits: small })).stdout).toContain("ALLOC_OK");
+  });
+
+  it("enforces the CPU-time limit well before the wall-clock timeout", async () => {
+    const r = await node(sb, "for (;;) {}", { limits: { ...limits, cpuSeconds: 2, timeoutMs: 30_000 } });
+    expect(r.timedOut).toBe(false);
+    expect(r.exitCode).not.toBe(0);
+    expect(r.durationMs).toBeLessThan(20_000);
+  });
+
+  it("on timeout the whole job is killed, including a background grandchild that holds the output pipe", async () => {
+    // The grandchild (start /b) shares stdout and busy-loops for minutes. If it survived the timeout, the output pipe
+    // would stay open and the run would only end when the Node-side backstop fires (timeout + 15 s).
+    const line = "start /b cmd /d /c for /L %i in (1,1,500000000) do @rem & for /L %j in (1,1,500000000) do @rem";
+    const r = await cmd(sb, line, { limits: { ...limits, timeoutMs: 3_000 } });
+    expect(r.timedOut, diag(r)).toBe(true);
+    expect(r.durationMs, diag(r)).toBeLessThan(10_000);
+  });
+
+  it("fails closed: a missing executable or mount is SANDBOX_FAILED and nothing runs", async () => {
+    await expect(cmd(sb, "echo x", { executable: "C:\\nonexistent\\nope.exe" })).rejects.toMatchObject({
+      code: "SANDBOX_FAILED",
+    });
+    await expect(
+      cmd(sb, "echo should-not-run", { mounts: [{ path: join(workspace, "missing-dir"), writable: false }] }),
+    ).rejects.toMatchObject({ code: "SANDBOX_FAILED" });
+  });
+
+  it("known gap (documented in ADR-0015): files Windows grants to ALL APPLICATION PACKAGES stay readable", async () => {
+    const r = await cmd(sb, `type ${join(SYSTEM32, "drivers", "etc", "hosts")}`);
+    expect(r.stdout.toLowerCase()).toContain("localhost");
+  });
+});

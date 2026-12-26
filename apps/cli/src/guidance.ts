@@ -67,9 +67,19 @@ export function sandboxUnavailableAdvice(platform: NodeJS.Platform, bwrapMissing
         ]
       : userNamespaceGuidance();
   }
-  const name = platform === "win32" ? "Windows" : platform === "darwin" ? "macOS" : platform;
+  if (platform === "win32") {
+    return [
+      "The Windows sandbox is a per-run AppContainer + Job Object (docs/adr/0015-windows-sandbox-appcontainer.md).",
+      "It builds a small helper with csc.exe from .NET Framework 4.x (part of Windows 10/11) and must be able to change",
+      "the ACLs of the target executable and the workspace. Run: capforge doctor",
+      "For development only you can run without it by adding --no-sandbox (or CAPFORGE_SANDBOX=off).",
+      "Targets then run as ordinary processes with your permissions: they can read your files and use the network.",
+      "Every call is audited as unsandboxed. Do not use this with untrusted targets or untrusted agents.",
+    ];
+  }
+  const name = platform === "darwin" ? "macOS" : platform;
   return [
-    `There is no OS sandbox for ${name} yet (docs/adr/0014-windows-sandbox-research.md).`,
+    `There is no OS sandbox for ${name} yet.`,
     "For development only you can run without it by adding --no-sandbox (or CAPFORGE_SANDBOX=off).",
     "Targets then run as ordinary processes with your permissions: they can read your files and use the network.",
     "Every call is audited as unsandboxed. Do not use this with untrusted targets or untrusted agents.",

@@ -6,7 +6,8 @@
  * `modulemeta` / `get_search_list` expose and walk the module search path. On 64-bit Linux the OS
  * sandbox (bubblewrap, ADR-0013) already hides the host filesystem from jq, but this guard stays as
  * defense in depth, and it is the only filesystem protection when the sandbox is off (`--no-sandbox`
- * / `CAPFORGE_SANDBOX=off`) or on Windows and macOS, where there is no OS sandbox yet. This guard
+ * / `CAPFORGE_SANDBOX=off`) or on macOS, where there is no OS sandbox yet (on Windows the AppContainer sandbox of
+ * ADR-0015 does not hide files Windows grants to all app containers). This guard
  * rejects a filter that uses any of those identifiers outside string literals; string contents are
  * data and stay unrestricted.
  *
