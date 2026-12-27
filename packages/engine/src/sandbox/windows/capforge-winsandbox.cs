@@ -16,12 +16,22 @@
 //            [--memory-bytes N] [--cpu-seconds N] [--max-processes N] [--network]
 //            [--grant-ro PATH]... [--grant-rw PATH]...
 //   cleanup: --cleanup --profile NAME [--path PATH]...
+//   sweep:   --sweep --lease-dir DIR      (remove leftovers of crashed calls recorded by their lease files)
+//   info:    --proc-start PID            (print the creation time of a process, as a Windows FILETIME)
+//
+// Crash leftovers and concurrency: before a call, the Node side writes a lease file <lease-dir>/<profile>.json that
+// records the profile, the paths that may be granted and the owning Node process. Run mode is given --lease DIR and
+// records its own pid and creation time in that lease before it creates the profile. ACL changes (grants and revokes)
+// are read-modify-write operations on a DACL, so they are serialized across processes with a named mutex; each run
+// only adds or removes ACEs for its own per-run SID.
 using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Security.AccessControl;
 using System.Security.Principal;
+using System.Text.RegularExpressions;
+using System.Threading;
 using System.Text;
 
 namespace Capforge.WinSandbox
@@ -189,6 +199,57 @@ namespace Capforge.WinSandbox
 
         [DllImport("kernel32.dll", SetLastError = true)]
         public static extern bool SetHandleInformation(IntPtr handle, uint mask, uint flags);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        public static extern IntPtr OpenProcess(uint access, bool inheritHandle, uint processId);
+
+        [DllImport("kernel32.dll")]
+        public static extern IntPtr GetCurrentProcess();
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        public static extern bool GetProcessTimes(IntPtr process, out long creation, out long exit, out long kernel,
+            out long user);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        public static extern IntPtr CreateToolhelp32Snapshot(uint flags, uint processId);
+
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        public static extern bool Process32FirstW(IntPtr snapshot, ref PROCESSENTRY32W entry);
+
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        public static extern bool Process32NextW(IntPtr snapshot, ref PROCESSENTRY32W entry);
+
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        public static extern bool QueryFullProcessImageNameW(IntPtr process, uint flags, StringBuilder name,
+            ref uint size);
+
+        [DllImport("ntdll.dll")]
+        public static extern int NtQueryInformationProcess(IntPtr process, int infoClass, IntPtr info, int length,
+            out int returnLength);
+    }
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    internal struct PROCESSENTRY32W
+    {
+        public uint dwSize;
+        public uint cntUsage;
+        public uint th32ProcessID;
+        public IntPtr th32DefaultHeapID;
+        public uint th32ModuleID;
+        public uint cntThreads;
+        public uint th32ParentProcessID;
+        public int pcPriClassBase;
+        public uint dwFlags;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)]
+        public string szExeFile;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct UNICODE_STRING
+    {
+        public ushort Length;
+        public ushort MaximumLength;
+        public IntPtr Buffer;
     }
 
     internal sealed class SandboxException : Exception
@@ -279,6 +340,7 @@ namespace Capforge.WinSandbox
         private sealed class Options
         {
             public bool Cleanup;
+            public bool GrantOnly;
             public string Profile;
             public string StatusPath;
             public string Cwd;
@@ -291,6 +353,10 @@ namespace Capforge.WinSandbox
             public bool Network;
             public readonly List<KeyValuePair<string, bool>> Grants = new List<KeyValuePair<string, bool>>();
             public readonly List<string> Paths = new List<string>();
+            public string LeaseDir;
+            public bool Sweep;
+            public uint ProcStartPid;
+            public bool ProcStart;
         }
 
         private static int Main(string[] args)
@@ -305,7 +371,10 @@ namespace Capforge.WinSandbox
                 Console.Error.WriteLine("capforge-winsandbox: " + e.Message);
                 return EXIT_HELPER_FAILED;
             }
+            if (o.ProcStart) return ProcStartMode(o);
+            if (o.Sweep) return Sweep.Run(o.LeaseDir);
             if (o.Cleanup) return CleanupMode(o);
+            if (o.GrantOnly) return GrantOnlyMode(o);
             Status status;
             try
             {
@@ -349,12 +418,31 @@ namespace Capforge.WinSandbox
                     case "--grant-ro": o.Grants.Add(new KeyValuePair<string, bool>(next(), false)); break;
                     case "--grant-rw": o.Grants.Add(new KeyValuePair<string, bool>(next(), true)); break;
                     case "--path": o.Paths.Add(next()); break;
+                    case "--lease-dir": o.LeaseDir = next(); break;
+                    case "--sweep": o.Sweep = true; break;
+                    case "--grant-only": o.GrantOnly = true; break;
+                    case "--proc-start":
+                        o.ProcStart = true;
+                        o.ProcStartPid = uint.Parse(next());
+                        break;
                     default: throw new ArgumentException("unknown argument " + a);
                 }
+            }
+            if (o.ProcStart) return o;
+            if (o.Sweep)
+            {
+                if (string.IsNullOrEmpty(o.LeaseDir)) throw new ArgumentException("--lease-dir is required for --sweep");
+                return o;
             }
             if (string.IsNullOrEmpty(o.Profile)) throw new ArgumentException("--profile is required");
             if (!o.Profile.StartsWith("CAPFORGE.Run.", StringComparison.Ordinal) || o.Profile.Length > 64)
                 throw new ArgumentException("refusing a profile name not created by CAPFORGE");
+            if (o.ProcStart) return o;
+            if (o.Sweep)
+            {
+                if (string.IsNullOrEmpty(o.LeaseDir)) throw new ArgumentException("--lease-dir is required for --sweep");
+                return o;
+            }
             if (o.Cleanup) return o;
             if (string.IsNullOrEmpty(o.StatusPath) || string.IsNullOrEmpty(o.Cwd) || string.IsNullOrEmpty(o.App) ||
                 o.CommandLine == null || o.TimeoutMs == 0)
@@ -374,6 +462,13 @@ namespace Capforge.WinSandbox
             bool timedOut = false;
             try
             {
+                if (!string.IsNullOrEmpty(o.LeaseDir))
+                {
+                    string leaseError = Lease.RecordHelper(o.LeaseDir, o.Profile);
+                    if (leaseError != null)
+                        throw new SandboxException("lease", "cannot record this run in its lease: " + leaseError, 0);
+                    status.Write("stage", "lease", "recorded", "#true");
+                }
                 int hr = Native.CreateAppContainerProfile(o.Profile, o.Profile, "CAPFORGE per-run sandbox",
                     IntPtr.Zero, 0, out sid);
                 if (hr != 0)
@@ -388,13 +483,24 @@ namespace Capforge.WinSandbox
                 {
                     // Read-only access that Windows already gives every AppContainer (System32, Program Files) needs no
                     // ACL change, and those files usually belong to TrustedInstaller, so we could not change it anyway.
-                    if (!g.Value && AllAppPackagesCanRead(g.Key))
+                    bool skipped = false;
+                    AclLock.Run(delegate
+                    {
+                        if (!g.Value && AllAppPackagesCanRead(g.Key))
+                        {
+                            skipped = true;
+                            return;
+                        }
+                        // Record the path before changing its ACL, so a failure halfway through the change is still
+                        // undone by the cleanup below.
+                        granted.Add(g.Key);
+                        Grant(g.Key, identity, g.Value);
+                    });
+                    if (skipped)
                     {
                         status.Write("stage", "grant", "path", g.Key, "mode", "ro", "via", "ALL APPLICATION PACKAGES");
                         continue;
                     }
-                    Grant(g.Key, identity, g.Value);
-                    granted.Add(g.Key);
                     status.Write("stage", "grant", "path", g.Key, "mode", g.Value ? "rw" : "ro", "via", "run SID");
                 }
 
@@ -457,7 +563,7 @@ namespace Capforge.WinSandbox
                     SecurityIdentifier identity = null;
                     try
                     {
-                        identity = new SecurityIdentifier(SidToString(sid));
+                        identity = new SecurityIdentifier(Program.SidToString(sid));
                     }
                     catch (Exception e)
                     {
@@ -468,7 +574,7 @@ namespace Capforge.WinSandbox
                         {
                             try
                             {
-                                Revoke(p, identity);
+                                AclLock.Run(delegate { Revoke(p, identity); });
                             }
                             catch (Exception e)
                             {
@@ -480,7 +586,7 @@ namespace Capforge.WinSandbox
                 if (profileCreated)
                 {
                     int hr = Native.DeleteAppContainerProfile(o.Profile);
-                    if (hr != 0) cleanupErrors.Add("DeleteAppContainerProfile HRESULT 0x" + hr.ToString("x8"));
+                    if (hr != 0 && !Program.ProfileAlreadyGone(hr)) cleanupErrors.Add("DeleteAppContainerProfile HRESULT 0x" + hr.ToString("x8"));
                 }
                 status.Write("stage", "finished", "started", started ? "#true" : "#false", "exitCode", "#" + exitCode,
                     "timedOut", timedOut ? "#true" : "#false", "cleanup", cleanupErrors.Count == 0 ? "done" : "partial",
@@ -495,13 +601,17 @@ namespace Capforge.WinSandbox
             int failures = 0;
             if (Native.DeriveAppContainerSidFromAppContainerName(o.Profile, out sid) == 0)
             {
-                var identity = new SecurityIdentifier(SidToString(sid));
+                var identity = new SecurityIdentifier(Program.SidToString(sid));
                 Native.FreeSid(sid);
                 foreach (string p in o.Paths)
                 {
                     try
                     {
-                        if (File.Exists(p) || Directory.Exists(p)) Revoke(p, identity);
+                        if (File.Exists(p) || Directory.Exists(p))
+                        {
+                            string path = p;
+                            AclLock.Run(delegate { Revoke(path, identity); });
+                        }
                     }
                     catch (Exception e)
                     {
@@ -514,7 +624,52 @@ namespace Capforge.WinSandbox
             return failures == 0 ? 0 : 1;
         }
 
-        private static string SidToString(IntPtr sid)
+
+        /** HRESULT_FROM_WIN32(ERROR_FILE_NOT_FOUND) / ERROR_PATH_NOT_FOUND: the profile is already deleted. */
+        internal static bool ProfileAlreadyGone(int hr)
+        {
+            return hr == unchecked((int)0x80070002) || hr == unchecked((int)0x80070003);
+        }
+
+        /// <summary>
+        /// Test support: create the profile and apply the grants, then exit WITHOUT cleaning up, which leaves exactly
+        /// what a call whose helper and Node process both died mid-call leaves behind. Not used by CAPFORGE itself.
+        /// </summary>
+        private static int GrantOnlyMode(Options o)
+        {
+            IntPtr sid;
+            int hr = Native.CreateAppContainerProfile(o.Profile, o.Profile, "CAPFORGE per-run sandbox", IntPtr.Zero, 0,
+                out sid);
+            if (hr != 0)
+            {
+                Console.Error.WriteLine("capforge-winsandbox: CreateAppContainerProfile HRESULT 0x" + hr.ToString("x8"));
+                return 1;
+            }
+            var identity = new SecurityIdentifier(SidToString(sid));
+            Native.FreeSid(sid);
+            foreach (var g in o.Grants)
+            {
+                var grant = g;
+                AclLock.Run(delegate { Grant(grant.Key, identity, grant.Value); });
+            }
+            Console.Out.WriteLine(identity.Value);
+            return 0;
+        }
+
+        private static int ProcStartMode(Options o)
+        {
+            bool exists;
+            string start = ProcessIdentity.StartTime(o.ProcStartPid, out exists);
+            if (!exists)
+            {
+                Console.Error.WriteLine("capforge-winsandbox: process " + o.ProcStartPid + " does not exist");
+                return 1;
+            }
+            Console.Out.WriteLine(start);
+            return 0;
+        }
+
+        internal static string SidToString(IntPtr sid)
         {
             IntPtr str;
             if (!Native.ConvertSidToStringSidW(sid, out str))
@@ -588,6 +743,11 @@ namespace Capforge.WinSandbox
             {
                 throw new SandboxException("grant", "cannot grant the sandbox access to " + path + ": " + e.Message, 5);
             }
+        }
+
+        internal static void RevokeLocked(string path, SecurityIdentifier identity)
+        {
+            AclLock.Run(delegate { Revoke(path, identity); });
         }
 
         private static void Revoke(string path, SecurityIdentifier identity)
@@ -741,6 +901,601 @@ namespace Capforge.WinSandbox
             IntPtr p = Marshal.AllocHGlobal(size);
             allocations.Add(p);
             return p;
+        }
+    }
+
+    /// <summary>
+    /// Serializes ACL read-modify-write operations across processes. GetNamedSecurityInfo + modify +
+    /// SetNamedSecurityInfo is not atomic: two concurrent runs granting or revoking their own SIDs on the same file
+    /// could otherwise overwrite each other's change. A named mutex is released by the OS when its owner dies; the
+    /// next waiter receives AbandonedMutexException and owns the mutex, which is safe here because every change
+    /// re-reads the current DACL.
+    /// </summary>
+    internal static class AclLock
+    {
+        private const int TimeoutMs = 120000;
+
+        public static void Run(Action action)
+        {
+            Mutex mutex = Create();
+            bool owned = false;
+            try
+            {
+                try
+                {
+                    owned = mutex.WaitOne(TimeoutMs);
+                }
+                catch (AbandonedMutexException)
+                {
+                    owned = true;
+                }
+                if (!owned)
+                    throw new SandboxException("acl-lock", "timed out waiting for the ACL mutex", 1460);
+                action();
+            }
+            finally
+            {
+                if (owned) mutex.ReleaseMutex();
+                mutex.Dispose();
+            }
+        }
+
+        private static Mutex Create()
+        {
+            // Global\ covers other logon sessions (services, other users' sessions). Creating a global object needs
+            // SeCreateGlobalPrivilege, which a standard user may lack outside its own session; then use Local\.
+            try
+            {
+                return new Mutex(false, "Global\\CAPFORGE.WinSandbox.Acl.v1");
+            }
+            catch (Exception)
+            {
+                try
+                {
+                    return new Mutex(false, "Local\\CAPFORGE.WinSandbox.Acl.v1");
+                }
+                catch (UnauthorizedAccessException)
+                {
+                    // The mutex exists but was created by another user with a descriptor we cannot open. Fail closed.
+                    throw new SandboxException("acl-lock", "cannot open the ACL mutex", 5);
+                }
+            }
+        }
+    }
+
+    internal static class ProcessIdentity
+    {
+        private const uint PROCESS_QUERY_LIMITED_INFORMATION = 0x1000;
+        private const uint STILL_ACTIVE = 259;
+        private const int ERROR_ACCESS_DENIED = 5;
+
+        /// <summary>
+        /// Creation time (FILETIME as decimal string) of a live process. "" if it is alive but the time cannot be
+        /// read. exists is false only when the process is known not to exist or to have exited.
+        /// </summary>
+        public static string StartTime(uint pid, out bool exists)
+        {
+            exists = true;
+            if (pid == 0) { exists = false; return ""; }
+            IntPtr h = Native.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid);
+            if (h == IntPtr.Zero)
+            {
+                // Only "invalid parameter" means no such pid; anything else (access denied) is treated as alive.
+                if (Marshal.GetLastWin32Error() == 87) exists = false;
+                return "";
+            }
+            try
+            {
+                uint code;
+                if (Native.GetExitCodeProcess(h, out code) && code != STILL_ACTIVE)
+                {
+                    exists = false;
+                    return "";
+                }
+                long created, exit, kernel, user;
+                if (!Native.GetProcessTimes(h, out created, out exit, out kernel, out user)) return "";
+                return created.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            }
+            finally
+            {
+                Native.CloseHandle(h);
+            }
+        }
+
+        /// <summary>True if the recorded process is still running and is the same process (creation time matches).</summary>
+        public static bool SameAlive(uint pid, string recordedStart)
+        {
+            bool exists;
+            string start = StartTime(pid, out exists);
+            if (!exists) return false;
+            if (string.IsNullOrEmpty(recordedStart) || string.IsNullOrEmpty(start)) return true;
+            return start == recordedStart;
+        }
+    }
+
+    /// <summary>Lease files written by the Node side (packages/engine/src/sandbox/windows-leases.ts).</summary>
+    internal static class Lease
+    {
+        public static string PathFor(string leaseDir, string profile)
+        {
+            return Path.Combine(leaseDir, profile + ".json");
+        }
+
+        /// <summary>
+        /// Add this helper's pid and creation time to the lease, before the profile is created. Returns an error
+        /// message, or null on success. A missing lease means the Node side did not write one: refuse to run.
+        /// </summary>
+        public static string RecordHelper(string leaseDir, string profile)
+        {
+            string path = PathFor(leaseDir, profile);
+            try
+            {
+                if (!File.Exists(path)) return "lease file " + path + " is missing";
+                string text = File.ReadAllText(path, Encoding.UTF8);
+                bool exists;
+                string start = ProcessIdentity.StartTime((uint)System.Diagnostics.Process.GetCurrentProcess().Id, out exists);
+                string updated = Json.SetNumber(text, "helperPid", System.Diagnostics.Process.GetCurrentProcess().Id);
+                updated = Json.SetString(updated, "helperStart", start);
+                string tmp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+                File.WriteAllText(tmp, updated, new UTF8Encoding(false));
+                try
+                {
+                    if (File.Exists(path)) File.Replace(tmp, path, null);
+                    else File.Move(tmp, path);
+                }
+                catch (Exception)
+                {
+                    try { File.Delete(tmp); } catch (Exception) { }
+                    throw;
+                }
+                return null;
+            }
+            catch (Exception e)
+            {
+                return e.GetType().Name + ": " + e.Message;
+            }
+        }
+    }
+
+    /// <summary>Minimal JSON object editing for flat lease objects: replace or append top-level members.</summary>
+    internal static class Json
+    {
+        public static string SetNumber(string obj, string key, long value)
+        {
+            return Set(obj, key, value.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        }
+
+        public static string SetString(string obj, string key, string value)
+        {
+            return Set(obj, key, Status.Json(value));
+        }
+
+        public static string GetString(string obj, string key)
+        {
+            int v = FindValue(obj, key);
+            if (v < 0 || v >= obj.Length || obj[v] != '"') return null;
+            var sb = new StringBuilder();
+            for (int i = v + 1; i < obj.Length; i++)
+            {
+                char c = obj[i];
+                if (c == '"') return sb.ToString();
+                if (c == '\\' && i + 1 < obj.Length)
+                {
+                    char n = obj[++i];
+                    if (n == 'u' && i + 4 < obj.Length)
+                    {
+                        sb.Append((char)Convert.ToInt32(obj.Substring(i + 1, 4), 16));
+                        i += 4;
+                    }
+                    else if (n == 'n') sb.Append('\n');
+                    else if (n == 't') sb.Append('\t');
+                    else if (n == 'r') sb.Append('\r');
+                    else if (n == 'b') sb.Append('\b');
+                    else if (n == 'f') sb.Append('\f');
+                    else sb.Append(n);
+                }
+                else sb.Append(c);
+            }
+            return null;
+        }
+
+        public static string GetRaw(string obj, string key)
+        {
+            int v = FindValue(obj, key);
+            if (v < 0) return null;
+            int end = v;
+            while (end < obj.Length && obj[end] != ',' && obj[end] != '}' && !char.IsWhiteSpace(obj[end])) end++;
+            return obj.Substring(v, end - v);
+        }
+
+        public static List<string> GetStringArray(string obj, string key)
+        {
+            int v = FindValue(obj, key);
+            if (v < 0 || obj[v] != '[') return null;
+            var list = new List<string>();
+            int i = v + 1;
+            while (i < obj.Length)
+            {
+                while (i < obj.Length && (char.IsWhiteSpace(obj[i]) || obj[i] == ',')) i++;
+                if (i >= obj.Length) return null;
+                if (obj[i] == ']') return list;
+                if (obj[i] != '"') return null;
+                // parse one string starting at i
+                var sb = new StringBuilder();
+                i++;
+                bool closed = false;
+                for (; i < obj.Length; i++)
+                {
+                    char c = obj[i];
+                    if (c == '"') { closed = true; i++; break; }
+                    if (c == '\\' && i + 1 < obj.Length)
+                    {
+                        char n = obj[++i];
+                        if (n == 'u' && i + 4 < obj.Length)
+                        {
+                            sb.Append((char)Convert.ToInt32(obj.Substring(i + 1, 4), 16));
+                            i += 4;
+                        }
+                        else sb.Append(n == 'n' ? '\n' : n == 't' ? '\t' : n == 'r' ? '\r' : n);
+                    }
+                    else sb.Append(c);
+                }
+                if (!closed) return null;
+                list.Add(sb.ToString());
+            }
+            return null;
+        }
+
+        private static string Set(string obj, string key, string rawValue)
+        {
+            int v = FindValue(obj, key);
+            string member = Status.Json(key) + ": " + rawValue;
+            if (v >= 0)
+            {
+                int end = ValueEnd(obj, v);
+                return obj.Substring(0, v) + rawValue + obj.Substring(end);
+            }
+            int close = obj.LastIndexOf('}');
+            if (close < 0) throw new FormatException("lease is not a JSON object");
+            string head = obj.Substring(0, close).TrimEnd();
+            string sep = head.EndsWith("{", StringComparison.Ordinal) ? "" : ",";
+            return head + sep + "\n  " + member + "\n" + obj.Substring(close);
+        }
+
+        private static int ValueEnd(string obj, int v)
+        {
+            if (obj[v] == '"')
+            {
+                for (int i = v + 1; i < obj.Length; i++)
+                {
+                    if (obj[i] == '\\') { i++; continue; }
+                    if (obj[i] == '"') return i + 1;
+                }
+                return obj.Length;
+            }
+            int end = v;
+            while (end < obj.Length && obj[end] != ',' && obj[end] != '}' && !char.IsWhiteSpace(obj[end])) end++;
+            return end;
+        }
+
+        /// <summary>Index of the value of a top-level key, or -1. Only scans top-level members.</summary>
+        private static int FindValue(string obj, string key)
+        {
+            int i = 0;
+            while (i < obj.Length && char.IsWhiteSpace(obj[i])) i++;
+            if (i >= obj.Length || obj[i] != '{') return -1;
+            i++;
+            while (i < obj.Length)
+            {
+                while (i < obj.Length && (char.IsWhiteSpace(obj[i]) || obj[i] == ',')) i++;
+                if (i >= obj.Length || obj[i] == '}') return -1;
+                if (obj[i] != '"') return -1;
+                int ks = i + 1;
+                int ke = ks;
+                while (ke < obj.Length && obj[ke] != '"') { if (obj[ke] == '\\') ke++; ke++; }
+                string k = obj.Substring(ks, ke - ks);
+                i = ke + 1;
+                while (i < obj.Length && char.IsWhiteSpace(obj[i])) i++;
+                if (i >= obj.Length || obj[i] != ':') return -1;
+                i++;
+                while (i < obj.Length && char.IsWhiteSpace(obj[i])) i++;
+                if (k == key) return i;
+                i = SkipValue(obj, i);
+            }
+            return -1;
+        }
+
+        private static int SkipValue(string obj, int i)
+        {
+            if (i >= obj.Length) return i;
+            if (obj[i] == '"') return ValueEnd(obj, i);
+            if (obj[i] == '[' || obj[i] == '{')
+            {
+                int depth = 0;
+                for (; i < obj.Length; i++)
+                {
+                    char c = obj[i];
+                    if (c == '"') { i = ValueEnd(obj, i) - 1; continue; }
+                    if (c == '[' || c == '{') depth++;
+                    else if (c == ']' || c == '}')
+                    {
+                        depth--;
+                        if (depth == 0) return i + 1;
+                    }
+                }
+                return i;
+            }
+            return ValueEnd(obj, i);
+        }
+    }
+
+    /// <summary>Removes leftovers of crashed calls, using the lease files the Node side wrote before each call.</summary>
+    internal static class Sweep
+    {
+        private static readonly Regex ProfilePattern = new Regex("^CAPFORGE\\.Run\\.[0-9a-f]{16}$");
+
+        public static int Run(string leaseDir)
+        {
+            if (!Directory.Exists(leaseDir)) return 0;
+            string[] files;
+            try
+            {
+                files = Directory.GetFiles(leaseDir);
+            }
+            catch (Exception e)
+            {
+                Console.Error.WriteLine("capforge-winsandbox: cannot list " + leaseDir + ": " + e.Message);
+                return 1;
+            }
+            Array.Sort(files, StringComparer.Ordinal);
+            int failures = 0;
+            foreach (string file in files)
+            {
+                string name = Path.GetFileName(file);
+                if (name.StartsWith(".", StringComparison.Ordinal) && name.EndsWith(".tmp", StringComparison.Ordinal))
+                {
+                    // Temp file of an interrupted lease write. Remove it only if its writer is gone; the writer pid is
+                    // not recorded, so use age: a write takes milliseconds, and an hour-old temp file is abandoned.
+                    try
+                    {
+                        if (DateTime.UtcNow - File.GetLastWriteTimeUtc(file) > TimeSpan.FromHours(1)) File.Delete(file);
+                    }
+                    catch (Exception) { }
+                    continue;
+                }
+                if (!name.EndsWith(".json", StringComparison.Ordinal) || name.StartsWith(".", StringComparison.Ordinal))
+                    continue;
+                string profile = name.Substring(0, name.Length - 5);
+                try
+                {
+                    if (!SweepOne(file, profile)) failures++;
+                }
+                catch (Exception e)
+                {
+                    failures++;
+                    Report("failed", profile, e.GetType().Name + ": " + e.Message);
+                }
+            }
+            return failures == 0 ? 0 : 1;
+        }
+
+        private static bool SweepOne(string file, string profile)
+        {
+            string text;
+            try
+            {
+                text = File.ReadAllText(file, Encoding.UTF8);
+            }
+            catch (FileNotFoundException)
+            {
+                return true; // removed by its owner or another sweep meanwhile
+            }
+            catch (DirectoryNotFoundException)
+            {
+                return true;
+            }
+            string recordedProfile = Json.GetString(text, "profileName");
+            string ownerPidText = Json.GetRaw(text, "ownerPid");
+            string ownerStart = Json.GetString(text, "ownerStart") ?? "";
+            string scratch = Json.GetString(text, "scratchDir");
+            string control = Json.GetString(text, "controlDir");
+            List<string> paths = Json.GetStringArray(text, "grantedPaths");
+            uint ownerPid;
+            bool valid = ProfilePattern.IsMatch(profile) && recordedProfile == profile && paths != null &&
+                         scratch != null && control != null &&
+                         uint.TryParse(ownerPidText ?? "", System.Globalization.NumberStyles.None,
+                             System.Globalization.CultureInfo.InvariantCulture, out ownerPid) &&
+                         Json.GetRaw(text, "version") == "1";
+            if (!valid)
+            {
+                Report("malformed", profile, "not a CAPFORGE lease; left untouched");
+                return true;
+            }
+            uint.TryParse(ownerPidText, out ownerPid);
+
+            if (ProcessIdentity.SameAlive(ownerPid, ownerStart))
+            {
+                Report("live", profile, "owner process " + ownerPid + " is running");
+                return true;
+            }
+            string helperPidText = Json.GetRaw(text, "helperPid");
+            uint helperPid;
+            if (helperPidText != null && uint.TryParse(helperPidText, out helperPid))
+            {
+                if (ProcessIdentity.SameAlive(helperPid, Json.GetString(text, "helperStart") ?? ""))
+                {
+                    Report("live", profile, "helper process " + helperPid + " is running");
+                    return true;
+                }
+            }
+            else
+            {
+                // The helper had not recorded itself. It may still be starting (or running) after its Node owner died,
+                // so look for a live helper whose command line names this profile. If that cannot be determined,
+                // leave the lease alone.
+                bool uncertain;
+                if (HelperRunningFor(profile, out uncertain) || uncertain)
+                {
+                    Report("live", profile, uncertain ? "cannot tell whether a helper is running" : "a helper is running");
+                    return true;
+                }
+            }
+
+            var errors = new List<string>();
+            IntPtr sid;
+            int hr = Native.DeriveAppContainerSidFromAppContainerName(profile, out sid);
+            if (hr == 0)
+            {
+                SecurityIdentifier identity = null;
+                try
+                {
+                    identity = new SecurityIdentifier(Program.SidToString(sid));
+                }
+                catch (Exception e)
+                {
+                    errors.Add("sid: " + e.Message);
+                }
+                Native.FreeSid(sid);
+                if (identity != null)
+                {
+                    foreach (string p in paths)
+                    {
+                        try
+                        {
+                            if (File.Exists(p) || Directory.Exists(p))
+                            {
+                                string path = p;
+                                SecurityIdentifier id = identity;
+                                Program.RevokeLocked(path, id);
+                            }
+                        }
+                        catch (Exception e)
+                        {
+                            errors.Add(p + ": " + e.Message);
+                        }
+                    }
+                }
+            }
+            else if (!Program.ProfileAlreadyGone(hr))
+            {
+                // The SID can still be derived after the profile was deleted; a failure here is unexpected.
+                errors.Add("DeriveAppContainerSidFromAppContainerName HRESULT 0x" + hr.ToString("x8"));
+            }
+            int del = Native.DeleteAppContainerProfile(profile);
+            if (del != 0 && !Program.ProfileAlreadyGone(del))
+                errors.Add("DeleteAppContainerProfile HRESULT 0x" + del.ToString("x8"));
+            RemoveOwnTempDir(scratch, "capforge-run-", errors);
+            RemoveOwnTempDir(control, "capforge-ctl-", errors);
+            if (errors.Count > 0)
+            {
+                Report("failed", profile, string.Join("; ", errors.ToArray()));
+                return false;
+            }
+            File.Delete(file);
+            Report("cleaned", profile, "");
+            return true;
+        }
+
+        private static void RemoveOwnTempDir(string dir, string prefix, List<string> errors)
+        {
+            // Only directories that mkdtemp created for CAPFORGE are removed, never an arbitrary recorded path.
+            string trimmed = dir.TrimEnd('\\', '/');
+            string leaf = Path.GetFileName(trimmed);
+            if (leaf == null || !leaf.StartsWith(prefix, StringComparison.Ordinal) || leaf.Length <= prefix.Length)
+            {
+                errors.Add(dir + ": not a CAPFORGE temporary directory; not removed");
+                return;
+            }
+            try
+            {
+                if (Directory.Exists(trimmed)) Directory.Delete(trimmed, true);
+            }
+            catch (Exception e)
+            {
+                errors.Add(dir + ": " + e.Message);
+            }
+        }
+
+        private static void Report(string state, string profile, string detail)
+        {
+            Console.Out.WriteLine("{\"lease\":" + Status.Json(state) + ",\"profile\":" + Status.Json(profile) +
+                                  ",\"detail\":" + Status.Json(detail) + "}");
+        }
+
+        /// <summary>True if a running capforge-winsandbox helper has this profile on its command line.</summary>
+        private static bool HelperRunningFor(string profile, out bool uncertain)
+        {
+            uncertain = false;
+            var pids = new List<uint>();
+            IntPtr snap = Native.CreateToolhelp32Snapshot(0x00000002, 0);
+            if (snap == IntPtr.Zero || snap == new IntPtr(-1))
+            {
+                uncertain = true;
+                return false;
+            }
+            try
+            {
+                var entry = new PROCESSENTRY32W();
+                entry.dwSize = (uint)Marshal.SizeOf(typeof(PROCESSENTRY32W));
+                if (!Native.Process32FirstW(snap, ref entry))
+                {
+                    uncertain = true;
+                    return false;
+                }
+                do
+                {
+                    string exe = entry.szExeFile ?? "";
+                    if (exe.StartsWith("capforge-winsandbox", StringComparison.OrdinalIgnoreCase))
+                        pids.Add(entry.th32ProcessID);
+                } while (Native.Process32NextW(snap, ref entry));
+            }
+            finally
+            {
+                Native.CloseHandle(snap);
+            }
+            uint self = (uint)System.Diagnostics.Process.GetCurrentProcess().Id;
+            foreach (uint pid in pids)
+            {
+                if (pid == self) continue;
+                bool exists;
+                ProcessIdentity.StartTime(pid, out exists);
+                if (!exists) continue;
+                string cmd = CommandLine(pid);
+                if (cmd == null)
+                {
+                    uncertain = true;
+                    continue;
+                }
+                if (cmd.IndexOf(profile, StringComparison.OrdinalIgnoreCase) >= 0) return true;
+            }
+            return false;
+        }
+
+        private static string CommandLine(uint pid)
+        {
+            IntPtr h = Native.OpenProcess(0x1000, false, pid);
+            if (h == IntPtr.Zero) return null;
+            IntPtr buf = IntPtr.Zero;
+            try
+            {
+                int len;
+                Native.NtQueryInformationProcess(h, 60, IntPtr.Zero, 0, out len);
+                if (len <= 0) return null;
+                buf = Marshal.AllocHGlobal(len);
+                if (Native.NtQueryInformationProcess(h, 60, buf, len, out len) != 0) return null;
+                var us = (UNICODE_STRING)Marshal.PtrToStructure(buf, typeof(UNICODE_STRING));
+                if (us.Buffer == IntPtr.Zero) return "";
+                return Marshal.PtrToStringUni(us.Buffer, us.Length / 2);
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+            finally
+            {
+                if (buf != IntPtr.Zero) Marshal.FreeHGlobal(buf);
+                Native.CloseHandle(h);
+            }
         }
     }
 }

@@ -7,8 +7,12 @@ import {
   findBwrap,
   findPrlimit,
   intakeLocalCli,
+  leaseDir,
+  listLeases,
   probeSandbox,
+  readLeases,
   sandboxModeFromEnv,
+  sweepWindowsSandboxLeases,
 } from "@capforge/engine";
 import { ADAPTERS, resolveHome } from "../env.ts";
 import { CliError } from "../errors.ts";
@@ -78,6 +82,9 @@ export async function collectChecks(ctx: CliContext, home: string): Promise<Chec
   // sandbox
   const mode = sandboxModeFromEnv(ctx.env);
   const sandboxOk = await checkSandbox(ctx, mode, add);
+
+  // leftovers of crashed Windows sandbox calls
+  if (ctx.platform === "win32") await checkWindowsLeases(add);
 
   // targets
   for (const [name, profile] of Object.entries(ADAPTERS)) {
@@ -216,6 +223,50 @@ async function checkSandbox(ctx: CliContext, mode: "required" | "off", add: (c: 
     details: sandboxUnavailableAdvice("linux", false),
   });
   return false;
+}
+
+/**
+ * Windows: leases of sandboxed calls whose processes died are leftovers (an AppContainer profile, ACL grants, a scratch
+ * directory). Report them, and remove them when the sandbox helper is available. Leases of running calls are left alone.
+ */
+async function checkWindowsLeases(add: (c: Check) => void): Promise<void> {
+  const dir = leaseDir();
+  const listing = await listLeases(dir);
+  if (listing.leases.length === 0) {
+    add({ id: "sandbox-leftovers", level: "ok", message: `no Windows sandbox lease files in ${dir}` });
+    return;
+  }
+  const before = await readLeases(dir);
+  const report = await sweepWindowsSandboxLeases();
+  if (!report) {
+    add({
+      id: "sandbox-leftovers",
+      level: "warn",
+      message: `${listing.leases.length} Windows sandbox lease file(s) in ${dir}, but the leftover sweep could not run`,
+      details: ["The sweep needs the sandbox helper (csc.exe from .NET Framework 4.x)."],
+    });
+    return;
+  }
+  const after = await readLeases(dir);
+  const remaining = after.valid.length + after.malformed.length;
+  const parts = [
+    `${report.cleaned.length} leftover(s) of crashed runs removed`,
+    `${report.live.length} lease(s) of calls still running (left alone)`,
+  ];
+  if (report.failed.length > 0) parts.push(`${report.failed.length} leftover(s) could not be removed`);
+  if (after.malformed.length > 0) parts.push(`${after.malformed.length} unreadable lease file(s) (left alone)`);
+  const warn = report.failed.length > 0 || after.malformed.length > 0;
+  add({
+    id: "sandbox-leftovers",
+    level: warn ? "warn" : "ok",
+    message: `Windows sandbox leases in ${dir}: ${before.valid.length + before.malformed.length} found, ${parts.join(", ")}; ${remaining} remain`,
+    details: warn
+      ? [
+          ...report.failed.map((f) => `${f.profile}: ${f.error}`),
+          ...after.malformed.map((m) => `${m}: not a CAPFORGE lease file`),
+        ]
+      : undefined,
+  });
 }
 
 export function renderChecks(ctx: CliContext, checks: Check[]): string {

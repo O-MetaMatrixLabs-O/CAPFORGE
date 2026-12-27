@@ -6,21 +6,29 @@
  * SUCCEED there, so a missing sandbox cannot pass. On Windows in CI (CI or CAPFORGE_REQUIRE_SANDBOX_TESTS=1) the suite
  * fails instead of skipping when the sandbox cannot start. Off Windows it is skipped: there is nothing to test.
  */
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
+import { randomBytes } from "node:crypto";
 import { existsSync } from "node:fs";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer, type Server } from "node:net";
 import { homedir, tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import {
   appContainerExecutionProvider,
   type ExecutionProvider,
+  ensureWindowsHelper,
   intakeLocalCli,
+  leaseDir,
+  leaseFileName,
+  listLeases,
   probeSandbox,
   resolveChocolateyShim,
   type SandboxRequest,
   type SandboxResult,
+  serializeLease,
+  sweepWindowsSandboxLeases,
   unsandboxedExecutionProvider,
+  writeFileAtomic,
 } from "@capforge/engine";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
@@ -321,4 +329,142 @@ describe.skipIf(!usable.ok)("Windows sandbox: Chocolatey-installed jq and sqlite
       expect(acl(jq)).not.toMatch(RUN_SID);
     },
   );
+});
+
+describe.skipIf(!usable.ok)("Windows sandbox: concurrency and crash-leftover cleanup", () => {
+  const leases = leaseDir();
+  const leaseFiles = async () => (await listLeases(leases)).leases;
+
+  it("runs concurrent calls on the same executable and mount without losing each other's ACL changes", async () => {
+    const shared = await mkdtemp(join(tmpdir(), "capforge-conc-"));
+    try {
+      await writeFile(join(shared, "data.txt"), "shared-data\r\n");
+      const n = 8;
+      const results = await Promise.all(
+        Array.from({ length: n }, (_, i) =>
+          cmd(
+            sb,
+            `type ${join(shared, "data.txt")} & echo call-${i}> ${join(shared, `out-${i}.txt`)} & echo done-${i}`,
+            {
+              mounts: [{ path: shared, writable: true }],
+              limits: { ...limits, timeoutMs: 60_000 },
+            },
+          ),
+        ),
+      );
+      for (const [i, r] of results.entries()) {
+        expect(r.stdout, diag(r)).toContain("shared-data");
+        expect(r.stdout, diag(r)).toContain(`done-${i}`);
+        expect(r.exitCode, diag(r)).toBe(0);
+        expect(await readFile(join(shared, `out-${i}.txt`), "utf8")).toContain(`call-${i}`);
+        expect(r.sandbox).toMatchObject({ provider: "appcontainer", isolated: true });
+      }
+      // No per-run SID is left on the shared executable or the shared mount.
+      expect(acl(shared)).not.toMatch(RUN_SID);
+      expect(acl(CMD)).not.toMatch(RUN_SID);
+      expect(await leaseFiles()).toEqual([]);
+    } finally {
+      await rm(shared, { recursive: true, force: true });
+    }
+  }, 120_000);
+
+  it("removes the leftovers of a crashed call and leaves a live call's lease alone", async () => {
+    const helper = await ensureWindowsHelper();
+    const base = await mkdtemp(join(tmpdir(), "capforge-crash-"));
+    const deadProfile = `CAPFORGE.Run.${randomBytes(8).toString("hex")}`;
+    const liveProfile = `CAPFORGE.Run.${randomBytes(8).toString("hex")}`;
+    const target = join(base, "granted-target.txt");
+    const scratch = await mkdtemp(join(tmpdir(), "capforge-run-"));
+    const control = await mkdtemp(join(tmpdir(), "capforge-ctl-"));
+    const liveScratch = await mkdtemp(join(tmpdir(), "capforge-run-"));
+    const helperRun = (args: string[]) => execFileSync(helper, args, { encoding: "utf8", env: { ...process.env } });
+    try {
+      await writeFile(target, "target\r\n");
+      await writeFile(join(scratch, "left.txt"), "leftover\r\n");
+      // Simulate a crash: profile created and ACE granted, nothing cleaned up.
+      const sid = helperRun([
+        "--grant-only",
+        "--profile",
+        deadProfile,
+        "--grant-rw",
+        target,
+        "--grant-rw",
+        scratch,
+      ]).trim();
+      expect(sid).toMatch(/^S-1-15-2-/);
+      expect(acl(target)).toMatch(RUN_SID);
+      const packages = join(process.env.LOCALAPPDATA ?? join(homedir(), "AppData", "Local"), "Packages");
+      const profileDir = join(packages, deadProfile);
+      const profileDirExisted = existsSync(profileDir);
+
+      // A process that has certainly exited: its pid is dead (unless reused, which the creation time detects only
+      // if recorded; record a creation time that cannot match).
+      const exited = execFileSync(CMD, ["/d", "/c", "echo %%%%"], { encoding: "utf8" });
+      void exited;
+      const deadPid = await new Promise<number>((resolve, reject) => {
+        const child = spawn(CMD, ["/d", "/c", "exit 0"], { stdio: "ignore" });
+        child.on("error", reject);
+        child.on("exit", () => resolve(child.pid as number));
+      });
+
+      await mkdir(leases, { recursive: true });
+      const deadLease = {
+        version: 1 as const,
+        profileName: deadProfile,
+        grantedPaths: [target, scratch],
+        scratchDir: scratch,
+        controlDir: control,
+        ownerPid: deadPid,
+        ownerStart: "1",
+        createdAt: new Date().toISOString(),
+      };
+      await writeFileAtomic(join(leases, leaseFileName(deadProfile)), serializeLease(deadLease));
+      const liveLease = {
+        ...deadLease,
+        profileName: liveProfile,
+        grantedPaths: [liveScratch],
+        scratchDir: liveScratch,
+        controlDir: liveScratch,
+        ownerPid: process.pid,
+        ownerStart: helperRun(["--proc-start", String(process.pid)]).trim(),
+      };
+      await writeFileAtomic(join(leases, leaseFileName(liveProfile)), serializeLease(liveLease));
+
+      const report = await sweepWindowsSandboxLeases(helper, leases);
+      expect(report).toBeDefined();
+      expect(report?.cleaned).toContain(deadProfile);
+      expect(report?.live).toContain(liveProfile);
+
+      expect(acl(target)).not.toContain(sid);
+      expect(acl(target)).not.toMatch(RUN_SID);
+      expect(existsSync(scratch)).toBe(false);
+      expect(existsSync(control)).toBe(false);
+      expect(existsSync(join(leases, leaseFileName(deadProfile)))).toBe(false);
+      // The profile folder must have been there before the sweep, otherwise its absence afterwards proves nothing.
+      expect(profileDirExisted, `profile folder ${profileDir}`).toBe(true);
+      expect(existsSync(profileDir)).toBe(false);
+
+      // The live control lease and its directory are untouched.
+      expect(existsSync(join(leases, leaseFileName(liveProfile)))).toBe(true);
+      expect(existsSync(liveScratch)).toBe(true);
+    } finally {
+      await rm(join(leases, leaseFileName(liveProfile)), { force: true });
+      await rm(join(leases, leaseFileName(deadProfile)), { force: true });
+      try {
+        execFileSync(helper, ["--cleanup", "--profile", deadProfile, "--path", target], { stdio: "ignore" });
+        execFileSync(helper, ["--cleanup", "--profile", liveProfile], { stdio: "ignore" });
+      } catch {
+        /* best effort */
+      }
+      await rm(liveScratch, { recursive: true, force: true });
+      await rm(scratch, { recursive: true, force: true });
+      await rm(control, { recursive: true, force: true });
+      await rm(base, { recursive: true, force: true });
+    }
+  }, 120_000);
+
+  it("a normal call leaves no lease behind", async () => {
+    await cmd(sb, "echo lease-check");
+    expect(await leaseFiles()).toEqual([]);
+  });
 });

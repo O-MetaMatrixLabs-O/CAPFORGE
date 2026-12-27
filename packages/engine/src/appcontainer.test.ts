@@ -1,4 +1,7 @@
 /** Platform-independent checks of the Windows AppContainer provider (the real Windows run is tests/sandbox/windows-escape.test.ts). */
+import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   APPCONTAINER_PROFILE_PREFIX,
@@ -8,11 +11,24 @@ import {
   newProfileName,
   parseHelperStatus,
   planAppContainer,
+  publishCompiledHelper,
   runInAppContainer,
   windowsCommandLine,
   windowsQuoteArg,
 } from "./sandbox/appcontainer.ts";
 import { executionProviderFor } from "./sandbox/provider.ts";
+import {
+  isOwnTempDir,
+  leaseDir,
+  leaseFileName,
+  listLeases,
+  parseLease,
+  parseSweepOutput,
+  readLeases,
+  sameProcessAlive,
+  serializeLease,
+  writeFileAtomic,
+} from "./sandbox/windows-leases.ts";
 
 /** CommandLineToArgvW / MSVCRT (2008+) parsing, to check that quoting round-trips. */
 function parseWindowsArgs(cmd: string): string[] {
@@ -243,4 +259,145 @@ describe("provider selection and fail-closed behaviour", () => {
       await expect(runInAppContainer(req())).rejects.toMatchObject({ code: "SANDBOX_UNAVAILABLE" });
     },
   );
+});
+
+describe("Windows sandbox leases (crash-leftover cleanup)", () => {
+  const lease = {
+    version: 1 as const,
+    profileName: "CAPFORGE.Run.0123456789abcdef",
+    grantedPaths: ["C:\\Tools\\jq.exe", "C:\\Users\\u\\AppData\\Local\\Temp\\capforge-run-abc"],
+    scratchDir: "C:\\Users\\u\\AppData\\Local\\Temp\\capforge-run-abc",
+    controlDir: "C:\\Users\\u\\AppData\\Local\\Temp\\capforge-ctl-def",
+    ownerPid: 4242,
+    ownerStart: "133800000000000000",
+    createdAt: "2026-12-27T00:00:00.000Z",
+  };
+
+  it("round-trips a lease, including the helper identity added later and paths with quotes and backslashes", () => {
+    expect(parseLease(serializeLease(lease))).toEqual(lease);
+    const odd = {
+      ...lease,
+      grantedPaths: ['C:\\dir with space\\a"b\\c.exe', "\\\\server\\share\\x"],
+      helperPid: 99,
+      helperStart: "133800000000000001",
+    };
+    expect(parseLease(serializeLease(odd))).toEqual(odd);
+  });
+
+  it("rejects malformed leases instead of guessing", () => {
+    const good = JSON.parse(serializeLease(lease)) as Record<string, unknown>;
+    const bad: unknown[] = [
+      "",
+      "{not json",
+      "[]",
+      "null",
+      { ...good, version: 2 },
+      { ...good, profileName: "Other.Profile.0123456789abcdef" },
+      { ...good, profileName: "CAPFORGE.Run.../../x" },
+      { ...good, grantedPaths: "C:\\x" },
+      { ...good, grantedPaths: ["relative\\x"] },
+      { ...good, scratchDir: "relative" },
+      { ...good, ownerPid: 0 },
+      { ...good, ownerPid: "4242" },
+      { ...good, ownerStart: "yesterday" },
+      { ...good, helperPid: -1 },
+    ];
+    for (const b of bad)
+      expect(parseLease(typeof b === "string" ? b : JSON.stringify(b)), JSON.stringify(b)).toBeUndefined();
+    const { createdAt: _c, ...missing } = good;
+    expect(parseLease(JSON.stringify(missing))).toBeUndefined();
+  });
+
+  it("treats a recorded process as alive unless it is gone or its creation time differs (pid reuse)", () => {
+    expect(sameProcessAlive("100", undefined)).toBe(false); // no such process
+    expect(sameProcessAlive("100", { start: "100" })).toBe(true);
+    expect(sameProcessAlive("100", { start: "200" })).toBe(false); // pid reused by a newer process
+    expect(sameProcessAlive("", { start: "200" })).toBe(true); // unknown: assume alive, never clean a live call
+    expect(sameProcessAlive("100", null)).toBe(true);
+    expect(sameProcessAlive("100", { start: "" })).toBe(true);
+  });
+
+  it("removes only CAPFORGE's own scratch and control directories", () => {
+    expect(isOwnTempDir("C:\\Temp\\capforge-run-abc123", "capforge-run-")).toBe(true);
+    expect(isOwnTempDir("C:\\Temp\\capforge-run-abc123\\", "capforge-run-")).toBe(true);
+    expect(isOwnTempDir("C:\\Temp\\capforge-run-", "capforge-run-")).toBe(false);
+    expect(isOwnTempDir("C:\\Temp\\other", "capforge-run-")).toBe(false);
+    expect(isOwnTempDir("C:\\Temp\\capforge-ctl-x", "capforge-run-")).toBe(false);
+  });
+
+  it("writes atomically, lists leases, separates malformed ones and ignores a missing directory", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "capforge-leases-"));
+    try {
+      expect(await listLeases(join(dir, "missing"))).toEqual({ leases: [], temps: [] });
+      await writeFileAtomic(join(dir, leaseFileName(lease.profileName)), serializeLease(lease));
+      const other = "CAPFORGE.Run.fedcba9876543210";
+      await writeFile(join(dir, leaseFileName(other)), "{ truncated");
+      // A lease whose file name does not match its profile is not trusted.
+      await writeFile(join(dir, "CAPFORGE.Run.0000000000000000.json"), serializeLease(lease));
+      await writeFile(join(dir, ".CAPFORGE.Run.0123456789abcdef.json.abc.tmp"), "partial");
+      await writeFile(join(dir, "notes.txt"), "x");
+      const listing = await listLeases(dir);
+      expect(listing.leases).toHaveLength(3);
+      expect(listing.temps).toEqual([".CAPFORGE.Run.0123456789abcdef.json.abc.tmp"]);
+      const read = await readLeases(dir);
+      expect(read.valid.map((v) => v.lease.profileName)).toEqual([lease.profileName]);
+      expect(read.malformed.sort()).toEqual(["CAPFORGE.Run.0000000000000000.json", leaseFileName(other)]);
+      expect((await readdir(dir)).some((n) => n.endsWith(".tmp") && n !== listing.temps[0])).toBe(false);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("parses the helper's sweep report and ignores garbage lines", () => {
+    const r = parseSweepOutput(
+      [
+        '{"lease":"cleaned","profile":"CAPFORGE.Run.a","detail":""}',
+        '{"lease":"live","profile":"CAPFORGE.Run.b","detail":"owner process 1 is running"}',
+        '{"lease":"malformed","profile":"x","detail":""}',
+        '{"lease":"failed","profile":"CAPFORGE.Run.c","detail":"denied"}',
+        "not json",
+        "",
+      ].join("\r\n"),
+    );
+    expect(r).toEqual({
+      cleaned: ["CAPFORGE.Run.a"],
+      live: ["CAPFORGE.Run.b"],
+      malformed: ["x"],
+      failed: [{ profile: "CAPFORGE.Run.c", error: "denied" }],
+    });
+  });
+
+  it("keeps leases next to the helper cache", () => {
+    expect(leaseDir({ CAPFORGE_HOME: "/srv/cf" }, "/home/u")).toBe(join("/srv/cf", "sandbox-leases"));
+    expect(leaseDir({}, "/home/u")).toBe(join("/home/u", ".capforge", "sandbox-leases"));
+  });
+});
+
+describe("helper cache publication", () => {
+  it("never replaces a helper another process already published, and publishes when none exists", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "capforge-helper-"));
+    try {
+      const exe = join(dir, "capforge-winsandbox-x.exe");
+      const a = join(dir, "a.exe");
+      const b = join(dir, "b.exe");
+      await writeFile(a, "build-a");
+      await writeFile(b, "build-b");
+      await publishCompiledHelper(a, exe);
+      expect(await readFile(exe, "utf8")).toBe("build-a");
+      // The concurrent loser must not overwrite the winner (which another process may be executing).
+      await publishCompiledHelper(b, exe);
+      expect(await readFile(exe, "utf8")).toBe("build-a");
+      const results = await Promise.allSettled(
+        Array.from({ length: 8 }, async (_, i) => {
+          const t = join(dir, `c${i}.exe`);
+          await writeFile(t, `build-c${i}`);
+          await publishCompiledHelper(t, exe);
+        }),
+      );
+      expect(results.every((r) => r.status === "fulfilled")).toBe(true);
+      expect(await readFile(exe, "utf8")).toBe("build-a");
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
 });
