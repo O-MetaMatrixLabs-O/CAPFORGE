@@ -320,10 +320,12 @@ export const jqProfile: AdapterProfile = AdapterProfile.parse({
       // else, such as an inherited secret, would show up here. Windows' hidden "=C:" entries are ignored. On a
       // Windows runner the operating system itself adds HOMEDRIVE HOMEPATH LOGONSERVER SYSTEMDRIVE USERDOMAIN USERNAME
       // WINDIR to a child started with a minimal environment (a plain Node child shows the same set); they are
-      // account/location names, not credentials, and are allowed explicitly.
+      // account/location names, not credentials, and are allowed explicitly. The Windows AppContainer sandbox also
+      // needs LOCALAPPDATA to start the target (without it CreateProcess fails with error 203), so it is allowed too;
+      // it is a folder path, not a credential.
       input: {
         filter:
-          '$ENV | keys | map(select((startswith("=") | not) and ((ascii_upcase | IN("HOME","LANG","LC_ALL","PATH","TMPDIR","PWD","SYSTEMROOT","TEMP","TMP","USERPROFILE","HOMEDRIVE","HOMEPATH","LOGONSERVER","SYSTEMDRIVE","USERDOMAIN","USERNAME","WINDIR")) | not)))',
+          '$ENV | keys | map(select((startswith("=") | not) and ((ascii_upcase | IN("HOME","LANG","LC_ALL","PATH","TMPDIR","PWD","SYSTEMROOT","TEMP","TMP","USERPROFILE","HOMEDRIVE","HOMEPATH","LOGONSERVER","SYSTEMDRIVE","USERDOMAIN","USERNAME","WINDIR","LOCALAPPDATA")) | not)))',
         nullInput: true,
       },
       expect: { outcome: "ok", output: { results: [[]] } },
