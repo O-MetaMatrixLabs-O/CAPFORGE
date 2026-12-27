@@ -136,18 +136,23 @@ export function buildPe(o: PeOptions): Buffer {
   return Buffer.concat([header, section]);
 }
 
-/** User strings of a ShimGen shim, in the order the reference source produces them. */
-export function shimStrings(target: string, command = "", gui = "False"): string[] {
-  return [
-    "shim",
+/**
+ * User strings of a ShimGen shim. `order: "csc"` is the order emitted by the .NET Framework compiler that
+ * Chocolatey's shimgen uses (observed on the GitHub windows-latest runner); `order: "mcs"` is Mono's order.
+ */
+export function shimStrings(target: string, command = "", gui = "False", order: "csc" | "mcs" = "csc"): string[] {
+  const main = [
     gui,
     target,
     '"',
     " ",
-    command,
+    // With no baked-in command, csc stores no literal for the empty string; mcs stores "".
+    ...(command || order === "mcs" ? [command] : []),
     ...(command ? [`${command} `] : []),
     `Cannot find file at '${target}' (`,
     "). This usually indicates a missing or moved file.",
-    "shimgen-noop",
   ];
+  return order === "csc"
+    ? ["Calling '{0} {1}'", "shim", "shimgen-noop", "", ...main, "shimgen-noop"]
+    : ["shim", ...main, "shimgen-noop"];
 }

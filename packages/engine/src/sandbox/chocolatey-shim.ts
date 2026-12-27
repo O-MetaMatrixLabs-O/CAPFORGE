@@ -142,22 +142,38 @@ export interface ShimLiterals {
 
 /**
  * Pure: the ShimGen literals of a .NET image, or undefined when the image does not have the ShimGen layout.
- * Layout (chocolatey/shimgen reference source, ShimProgram.cs): #US starts with the assembly name "shim", the is-GUI
- * flag ("True"/"False"), the target path, '"', ' ', the baked-in command, then "Cannot find file at '<path>' (".
+ *
+ * The shim's Main method declares, in this order, the is-GUI flag ("True"/"False"), the target path, '"', ' ' and
+ * the baked-in command, and later builds "Cannot find file at '<path>' (". The #US heap lists literals in the order
+ * the compiler emits them, which differs between compilers: the csc.exe of .NET Framework (Chocolatey's shimgen)
+ * emits other methods first, Mono's mcs emits Main first. So the sequence is located by content, not by position:
+ * exactly one place where <True|False>, <path>, '"', ' ' is followed either directly by the "Cannot find file at"
+ * message (empty command) or by <command>, <command + " "> and that message. The message must name the same path.
+ * Anything ambiguous is not treated as a shim.
  */
 export function readShimLiterals(b: Buffer): ShimLiterals | undefined {
   const us = readDotnetUserStrings(b);
-  if (!us || us.length < 7) return undefined;
-  if (us[0] !== "shim") return undefined;
-  const gui = (us[1] ?? "").toLowerCase();
-  if (gui !== "true" && gui !== "false") return undefined;
-  const target = us[2] ?? "";
-  if (!target || us[3] !== '"' || us[4] !== " ") return undefined;
-  const command = us[5] ?? "";
-  if (!us.includes("shimgen-noop")) return undefined;
-  const msg = us.map((s) => CANNOT_FIND.exec(s)).find((m) => m !== null);
-  if (!msg || msg[1] !== target) return undefined;
-  return { target, command, isGui: gui === "true" };
+  if (!us?.includes("shim") || !us.includes("shimgen-noop")) return undefined;
+  const found: ShimLiterals[] = [];
+  for (let i = 0; i + 4 < us.length; i++) {
+    const gui = (us[i] as string).toLowerCase();
+    if (gui !== "true" && gui !== "false") continue;
+    const target = us[i + 1] as string;
+    if (!target || us[i + 2] !== '"' || us[i + 3] !== " ") continue;
+    const isMsg = (s: string | undefined) => {
+      const m = s === undefined ? null : CANNOT_FIND.exec(s);
+      return m !== null && m[1] === target;
+    };
+    if (isMsg(us[i + 4]) || (us[i + 4] === "" && isMsg(us[i + 5]))) {
+      found.push({ target, command: "", isGui: gui === "true" });
+    } else {
+      const command = us[i + 4] as string;
+      if (command !== "" && us[i + 5] === `${command} ` && isMsg(us[i + 6])) {
+        found.push({ target, command, isGui: gui === "true" });
+      }
+    }
+  }
+  return found.length === 1 ? found[0] : undefined;
 }
 
 function isFile(p: string): boolean {

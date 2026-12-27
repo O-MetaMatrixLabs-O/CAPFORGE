@@ -19,8 +19,15 @@ const JQ_TARGET = "..\\\\lib\\jq\\tools\\jq.exe";
 describe("ShimGen shim parsing", () => {
   it("reads the target path and the empty baked-in command from the #US heap", () => {
     const b = shim(JQ_TARGET);
-    expect(readDotnetUserStrings(b)?.[0]).toBe("shim");
+    expect(readDotnetUserStrings(b)).toContain("shim");
     expect(readShimLiterals(b)).toEqual({ target: JQ_TARGET, command: "", isGui: false });
+  });
+
+  it("reads the same literals from the Mono (mcs) literal order", () => {
+    const b = buildPe({ clr: true, userStrings: shimStrings(JQ_TARGET, "", "False", "mcs") });
+    expect(readShimLiterals(b)).toEqual({ target: JQ_TARGET, command: "", isGui: false });
+    const c = buildPe({ clr: true, userStrings: shimStrings(JQ_TARGET, "-Q", "False", "mcs") });
+    expect(readShimLiterals(c)?.command).toBe("-Q");
   });
 
   it("reads a non-empty baked-in command", () => {
@@ -35,7 +42,7 @@ describe("ShimGen shim parsing", () => {
     expect(readShimLiterals(buildPe({ clr: true, userStrings: ["hello", "shimgen-noop"] }))).toBeUndefined();
     // Layout matches but the error message names a different path: refuse to guess.
     const bad = shimStrings("..\\\\lib\\a\\a.exe");
-    bad[2] = "..\\\\lib\\b\\b.exe";
+    bad[bad.indexOf(bad[4] === "False" ? (bad[5] as string) : "")] = "..\\lib\\b\\b.exe";
     expect(readShimLiterals(buildPe({ clr: true, userStrings: bad }))).toBeUndefined();
   });
 

@@ -7,7 +7,7 @@
  * fails instead of skipping when the sandbox cannot start. Off Windows it is skipped: there is nothing to test.
  */
 import { execFileSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer, type Server } from "node:net";
 import { homedir, tmpdir } from "node:os";
@@ -17,7 +17,6 @@ import {
   type ExecutionProvider,
   intakeLocalCli,
   probeSandbox,
-  readDotnetUserStrings,
   resolveChocolateyShim,
   type SandboxRequest,
   type SandboxResult,
@@ -250,40 +249,6 @@ function chocolateyShim(name: string): string | undefined {
 }
 const JQ_SHIM = chocolateyShim("jq");
 const SQLITE_SHIM = chocolateyShim("sqlite3");
-if (onWindows) {
-  for (const p of ["C:\\ProgramData\\chocolatey\\bin\\jq.exe", "C:\\ProgramData\\chocolatey\\bin\\sqlite3.exe"]) {
-    let info = "missing";
-    try {
-      info = JSON.stringify(resolveChocolateyShim(p));
-    } catch (e) {
-      info = `threw ${String(e)}`;
-    }
-    console.warn(`[chocolatey diag] ${p} exists=${existsSync(p)} -> ${info}`);
-  }
-  for (const p of ["C:\\ProgramData\\chocolatey\\bin\\jq.exe", "C:\\ProgramData\\chocolatey\\bin\\sqlite3.exe"]) {
-    try {
-      const b = readFileSync(p);
-      const us = readDotnetUserStrings(b);
-      console.warn(
-        `[chocolatey diag] ${p} size=${b.length} link=${statSync(p).isFile()} us=${us ? JSON.stringify(us.filter((x) => x.length < 120)) : String(us)}`,
-      );
-    } catch (e) {
-      console.warn(`[chocolatey diag] ${p} read failed: ${String(e)}`);
-    }
-  }
-  try {
-    console.warn(`[chocolatey diag] lib: ${readdirSync("C:\\ProgramData\\chocolatey\\lib").join(", ")}`);
-    console.warn(
-      `[chocolatey diag] jq tools: ${readdirSync("C:\\ProgramData\\chocolatey\\lib\\jq\\tools").join(", ")}`,
-    );
-    console.warn(
-      `[chocolatey diag] sqlite tools: ${readdirSync("C:\\ProgramData\\chocolatey\\lib\\sqlite").join(", ")}`,
-    );
-  } catch (e) {
-    console.warn(`[chocolatey diag] list failed: ${String(e)}`);
-  }
-  console.warn(`[chocolatey diag] PATH=${process.env.PATH ?? process.env.Path ?? ""}`);
-}
 if (onWindows && usable.ok && process.env.CI && (!JQ_SHIM || !SQLITE_SHIM)) {
   throw new Error(
     `Windows CI must have Chocolatey shims for jq and sqlite3 on PATH (jq: ${JQ_SHIM}, sqlite3: ${SQLITE_SHIM}). Refusing to pass vacuously.`,
