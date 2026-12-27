@@ -443,7 +443,7 @@ namespace Capforge.WinSandbox
                 if (string.IsNullOrEmpty(o.LeaseDir)) throw new ArgumentException("--lease-dir is required for --sweep");
                 return o;
             }
-            if (o.Cleanup) return o;
+            if (o.Cleanup || o.GrantOnly) return o;
             if (string.IsNullOrEmpty(o.StatusPath) || string.IsNullOrEmpty(o.Cwd) || string.IsNullOrEmpty(o.App) ||
                 o.CommandLine == null || o.TimeoutMs == 0)
                 throw new ArgumentException("--status, --cwd, --app, --cmdline-b64 and --timeout-ms are required");
