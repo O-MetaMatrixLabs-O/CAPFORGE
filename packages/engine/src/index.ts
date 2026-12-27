@@ -10,6 +10,7 @@ export * from "./jq-filter.ts";
 export * from "./policy.ts";
 export * from "./sandbox/appcontainer.ts";
 export * from "./sandbox/bwrap.ts";
+export * from "./sandbox/chocolatey-shim.ts";
 export * from "./sandbox/elf.ts";
 export * from "./sandbox/provider.ts";
 export * from "./sandbox/seccomp.ts";

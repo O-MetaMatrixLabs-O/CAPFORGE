@@ -3,6 +3,7 @@ import { constants } from "node:fs";
 import { access, realpath, stat } from "node:fs/promises";
 import { basename, delimiter, isAbsolute, join } from "node:path";
 import type { TargetIdentity } from "@capforge/capability-spec";
+import { resolveChocolateyShim } from "./sandbox/chocolatey-shim.ts";
 import { CapforgeError, sha256, sha256File } from "./util.ts";
 
 export interface LocalCliIntake {
@@ -66,7 +67,17 @@ export async function resolveExecutable(
 }
 
 export async function intakeLocalCli(req: LocalCliIntake): Promise<TargetIdentity> {
-  const executablePath = await resolveExecutable(req.command);
+  let executablePath = await resolveExecutable(req.command);
+  // A Chocolatey shim is pinned as the real executable it starts, so the pin covers what actually runs (and the
+  // Windows sandbox can grant that file). A shim that cannot be resolved safely is refused.
+  const shim = resolveChocolateyShim(executablePath);
+  if (shim.kind === "resolved") executablePath = shim.target;
+  if (shim.kind === "unresolvable") {
+    throw new CapforgeError(
+      "INTAKE_SHIM_UNRESOLVED",
+      `${executablePath} is a Chocolatey shim that cannot be resolved safely: ${shim.reason}`,
+    );
+  }
   const executableSha256 = await sha256File(executablePath);
   const name = basename(req.command).replace(/\.(exe|com)$/i, "");
   return {

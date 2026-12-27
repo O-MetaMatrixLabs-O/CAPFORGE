@@ -3,6 +3,18 @@
 Newest first. Each entry: what was done, why, alternatives rejected, what failed and how it was resolved, what is incomplete, next.
 
 
+## 2026-12-27 — Windows sandbox: Chocolatey-installed jq and sqlite3
+
+**Implemented** (branch `feat/windows-sandbox-chocolatey`, PR #18): Chocolatey ShimGen shims are resolved to the real executable by reading the target path from the shim's .NET user-string heap, without running the shim. Intake pins the real executable. The AppContainer provider resolves shims again for packages pinned to a shim earlier. DLLs imported from next to the executable are granted for the call. Unsafe shims are refused.
+
+**What failed and how it was resolved** (GitHub Windows runner)
+- The first parser assumed the literal order produced by Mono `mcs`. The real shims on the runner use a different order, so they were not recognised. Temporary diagnostics printed their user strings, and the parser now locates the literal sequence by content. Two unit tests also compared paths that differ only by the Windows short-name form of the temp directory; they now compare real paths.
+- Once jq ran, its "environment is minimal" validation failed because the target saw `LOCALAPPDATA`. Giving the target an environment without `LOCALAPPDATA` made `CreateProcess` fail with error 203, so that change was reverted and the validation case now allows `LOCALAPPDATA`.
+
+**Result**: Windows CI passed, including the sandboxed demo (jq 16/16, sqlite3 17/17, 10/10 checks), which is now a gating step.
+
+**Incomplete / next**: standard-user and Windows 10/11 desktop runs; older packages pinned to a shim pin only the shim; runtime-loaded DLLs; LPAC; profile/ACE sweeper.
+
 ## 2026-12-16 — Windows sandbox, first slice: AppContainer + Job Object
 
 **Implemented** (branch `feat/windows-sandbox-appcontainer`, PR #14): the `appcontainer` execution provider and its C# helper, compiled on first use with the csc.exe that ships in .NET Framework 4.x; doctor/preflight self-test; the Windows corpus in `tests/sandbox/windows-escape.test.ts`; ADR-0015.

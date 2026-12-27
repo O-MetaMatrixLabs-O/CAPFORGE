@@ -4,6 +4,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ## [Unreleased]
 
+### Changed (Windows sandbox: Chocolatey tools, 2026-12-27)
+- Chocolatey `.exe` shims are resolved to the real executable without running the shim. Intake pins the real executable (path and sha256). The AppContainer provider resolves shims again at launch, so packages pinned to a shim earlier still run. A shim that cannot be resolved safely (missing target, target outside the sibling `lib` directory, non-executable target, baked-in command) is refused.
+- DLLs that sit next to the executable and are named in its import or delay-load import tables are granted read/execute for the call, and the grants are removed afterwards.
+- The jq "environment is minimal" validation case allows `LOCALAPPDATA`, which the Windows AppContainer launch needs in the target environment.
+- `doctor`'s advice for a tool that fails inside the Windows sandbox no longer says Chocolatey shims are unsupported.
+- The Windows CI sandboxed `capforge demo` is a gating step. On PR #18 it passed: jq 16/16, sqlite3 17/17, 10/10 checks.
+- Still unverified: Windows 10/11 desktops and standard (non-admin) users.
+
 ### Added (Windows sandbox, first slice, 2026-12-16)
 - **Windows execution provider `appcontainer`** (ADR-0015), now the default on Windows. Each call runs in a fresh, per-run AppContainer: Low integrity, no capabilities, and only `internetClient` for the `network` class. A Job Object limits it to 32 processes, plus per-process memory and job-wide CPU time, with kill-on-close and UI restrictions. The process is created suspended, assigned to the job, then resumed. Only the standard handles are inherited. Per-run ACL grants go on the executable, the mounts and the scratch directory, and are removed afterwards.
   - The Win32 part is a small C# helper (`packages/engine/src/sandbox/windows/capforge-winsandbox.cs`). It is compiled on first use with the `csc.exe` of .NET Framework 4.x that ships with Windows, so there is no binary in the repository and no new dependency.

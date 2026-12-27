@@ -110,9 +110,10 @@ export async function collectChecks(ctx: CliContext, home: string): Promise<Chec
           details:
             ctx.platform === "win32"
               ? [
-                  "Chocolatey installs .exe shims that start the real program from a path the sandbox does not grant.",
-                  "Put the real program first on PATH (for example C:\\ProgramData\\chocolatey\\lib\\jq\\tools), or use a",
-                  "per-user install (winget), then run capforge doctor again. See docs/adr/0015-windows-sandbox-appcontainer.md.",
+                  "Chocolatey shims are resolved to the real program automatically, unless the shim cannot be resolved",
+                  "safely (see the error above). Otherwise the sandbox may be unable to read the program or a DLL next to",
+                  "it, for example as a standard user without rights to change its ACL. Run the program by hand to see",
+                  "why. See docs/adr/0015-windows-sandbox-appcontainer.md.",
                 ]
               : ["Run it by hand to see why, then run capforge doctor again."],
         });

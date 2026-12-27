@@ -40,8 +40,9 @@ pnpm capforge mcp-config jq-capabilities     # ready-to-paste Claude Desktop / C
 **Windows** (PowerShell). A first Windows sandbox exists: a per-run AppContainer + Job Object
 ([ADR-0015](docs/adr/0015-windows-sandbox-appcontainer.md), tested only on GitHub's Windows runner, with known gaps: files
 Windows lets every app container read stay readable, and there is no syscall filter). jq and sqlite3 installed with
-Chocolatey do **not** run inside it yet (its `.exe` shims start the real tool from a path the sandbox does not grant), so
-the commands below still use `--no-sandbox`, which means no isolation. `capforge doctor` says whether your tools run
+Chocolatey run inside it on the CI runner: CAPFORGE resolves the Chocolatey `.exe` shim to the real tool and pins that.
+This has not been tried on a Windows desktop or as a standard user. The commands below still show `--no-sandbox`, which
+means no isolation; leave it off to use the sandbox. `capforge doctor` says whether your tools run
 inside the sandbox. Install the tools with `choco install jq sqlite -y` or `winget`:
 
 ```powershell

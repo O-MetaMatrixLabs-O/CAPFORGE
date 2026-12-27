@@ -11,11 +11,13 @@ import { existsSync } from "node:fs";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer, type Server } from "node:net";
 import { homedir, tmpdir } from "node:os";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
 import {
   appContainerExecutionProvider,
   type ExecutionProvider,
+  intakeLocalCli,
   probeSandbox,
+  resolveChocolateyShim,
   type SandboxRequest,
   type SandboxResult,
   unsandboxedExecutionProvider,
@@ -231,4 +233,92 @@ describe.skipIf(!usable.ok)("Windows sandbox corpus (AppContainer + Job Object)"
     const r = await cmd(sb, `type ${join(SYSTEM32, "drivers", "etc", "hosts")}`);
     expect(r.stdout.toLowerCase()).toContain("localhost");
   });
+});
+
+/** The Chocolatey shim for `name` on PATH, if the tool on PATH is one (GitHub's windows-latest runner installs both). */
+function chocolateyShim(name: string): string | undefined {
+  if (!onWindows) return undefined;
+  // PATH first, then the default Chocolatey bin directory.
+  const dirs = [...(process.env.PATH ?? process.env.Path ?? "").split(delimiter), "C:\\ProgramData\\chocolatey\\bin"];
+  for (const dir of dirs) {
+    if (!dir) continue;
+    const p = join(dir, `${name}.exe`);
+    if (existsSync(p) && resolveChocolateyShim(p).kind !== "not-shim") return p;
+  }
+  return undefined;
+}
+const JQ_SHIM = chocolateyShim("jq");
+const SQLITE_SHIM = chocolateyShim("sqlite3");
+if (onWindows && usable.ok && process.env.CI && (!JQ_SHIM || !SQLITE_SHIM)) {
+  throw new Error(
+    `Windows CI must have Chocolatey shims for jq and sqlite3 on PATH (jq: ${JQ_SHIM}, sqlite3: ${SQLITE_SHIM}). Refusing to pass vacuously.`,
+  );
+}
+
+describe.skipIf(!usable.ok)("Windows sandbox: Chocolatey-installed jq and sqlite3", () => {
+  it.skipIf(!JQ_SHIM)(
+    "intake pins the real jq.exe behind the Chocolatey shim, and it runs inside the sandbox",
+    async () => {
+      const shim = JQ_SHIM as string;
+      const resolved = resolveChocolateyShim(shim);
+      expect(resolved.kind).toBe("resolved");
+      const real = (resolved as { target: string }).target;
+      const t = await intakeLocalCli({ kind: "local-cli", command: shim });
+      expect(t.executablePath?.toLowerCase()).toBe(real.toLowerCase());
+      // Called by the shim path, as a package pinned before shim resolution would: the sandbox resolves it too.
+      for (const exe of [shim, real]) {
+        const v = await run(sb, exe, ["--version"]);
+        expect(v.stdout, diag(v)).toMatch(/^jq-\d/);
+        expect(v.exitCode, diag(v)).toBe(0);
+        const r = await run(sb, exe, ["-c", ".a"], { stdin: '{"a":[1,2]}' });
+        expect(r.stdout.trim(), diag(r)).toBe("[1,2]");
+      }
+    },
+  );
+
+  it.skipIf(!SQLITE_SHIM)(
+    "intake pins the real sqlite3.exe behind the Chocolatey shim, and it runs inside the sandbox",
+    async () => {
+      const shim = SQLITE_SHIM as string;
+      const resolved = resolveChocolateyShim(shim);
+      expect(resolved.kind).toBe("resolved");
+      const t = await intakeLocalCli({ kind: "local-cli", command: shim });
+      expect(t.executablePath?.toLowerCase()).toBe((resolved as { target: string }).target.toLowerCase());
+      for (const exe of [shim, t.executablePath as string]) {
+        const v = await run(sb, exe, ["-version"]);
+        expect(v.stdout, diag(v)).toMatch(/^3\.\d+/);
+        const r = await run(sb, exe, [":memory:", "select 6 * 7;"]);
+        expect(r.stdout.trim(), diag(r)).toBe("42");
+      }
+    },
+  );
+
+  it.skipIf(!JQ_SHIM || !SQLITE_SHIM)(
+    "the resolved tools stay confined: no read of the user profile, no write outside scratch (teeth: unsandboxed can)",
+    async () => {
+      const jq = JQ_SHIM as string;
+      const sq = SQLITE_SHIM as string;
+      const secret = join(secretDir, "secret.txt");
+      // `--rawfile` makes jq read the file itself and put its contents in the output.
+      const readArgs = ["-n", "--rawfile", "s", secret, "$s"];
+      const jqRead = await run(sb, jq, readArgs);
+      expect(out(jqRead), diag(jqRead)).not.toContain(SECRET);
+      expect(jqRead.exitCode, diag(jqRead)).not.toBe(0);
+      expect(out(await run(un, jq, readArgs))).toContain(SECRET);
+
+      // sqlite3 creates the database file it is asked to open.
+      const written = join(secretDir, "written-by-tool.db");
+      await run(sb, sq, [written, "create table t(x);"], { mounts: [{ path: workspace, writable: true }] });
+      expect(existsSync(written)).toBe(false);
+      await run(un, sq, [written, "create table t(x);"]);
+      expect(existsSync(written)).toBe(true);
+      await rm(written);
+
+      // Grants on the real executable are removed after the call, and the shim itself is never granted.
+      const real = (resolveChocolateyShim(jq) as { target: string }).target;
+      await run(sb, jq, ["--version"]);
+      expect(acl(real)).not.toMatch(RUN_SID);
+      expect(acl(jq)).not.toMatch(RUN_SID);
+    },
+  );
 });

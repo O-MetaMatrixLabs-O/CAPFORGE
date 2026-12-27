@@ -36,7 +36,7 @@ Targets run inside bubblewrap on Linux ([ADR-0013](../adr/0013-os-sandbox-bubble
 AppContainer + Job Object on Windows ([ADR-0015](../adr/0015-windows-sandbox-appcontainer.md); a first slice, tested only on
 GitHub's Windows runner; files Windows lets every app container read, such as System32, stay readable). On Windows,
 `doctor` and the preflight start the sandbox once and refuse with the reason if it does not work, and `doctor` warns
-when a tool is found but cannot run inside it (Chocolatey's `.exe` shims, for now). **macOS has no sandbox yet**: there
+when a tool is found but cannot run inside it (for example when a Chocolatey shim cannot be resolved safely). **macOS has no sandbox yet**: there
 the CLI refuses to run a target and says so up front, unless you pass `--no-sandbox` (or set `CAPFORGE_SANDBOX=off`). That runs the real tool as an
 ordinary child process with your permissions: no filesystem or network isolation. The flag is loud (a warning on stderr,
 `sandbox.mode: off` in `/api/health`, and the sandbox report in every audit record says `isolated: false`). `mcp-config`
