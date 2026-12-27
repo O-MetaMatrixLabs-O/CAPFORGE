@@ -25,6 +25,8 @@ import { fileURLToPath } from "node:url";
 import { processEnv, type SandboxReport, type SandboxRequest, type SandboxResult, spawnCaptured } from "../sandbox.ts";
 import { CapforgeError } from "../util.ts";
 import { SANDBOX_MAX_PROCESSES } from "./bwrap.ts";
+import { executableForSandbox } from "./chocolatey-shim.ts";
+import { adjacentImportedDlls } from "./pe-imports.ts";
 
 /** Prefix of every per-run AppContainer profile name; the helper refuses any other name. */
 export const APPCONTAINER_PROFILE_PREFIX = "CAPFORGE.Run.";
@@ -291,6 +293,16 @@ export async function runInAppContainer(req: SandboxRequest): Promise<SandboxRes
     );
   }
   const helper = await ensureWindowsHelper();
+  // A Chocolatey shim cannot start its real target inside the AppContainer; run the real target instead. Packages
+  // forged since shim resolution was added are already pinned to the real target, so this matters for older packages.
+  const launch = executableForSandbox(req.executable);
+  // DLLs that sit next to the executable and are imported by it are granted read/execute like the executable itself.
+  const adjacent = adjacentImportedDlls(launch.executable);
+  req = {
+    ...req,
+    executable: launch.executable,
+    extraReadOnly: [...(req.extraReadOnly ?? []), ...adjacent],
+  };
   const workdir = await mkdtemp(join(tmpdir(), "capforge-run-"));
   // The status file lives in a directory the target is never granted, so the target cannot forge it.
   const control = await mkdtemp(join(tmpdir(), "capforge-ctl-"));
