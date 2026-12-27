@@ -433,6 +433,12 @@
     },
     {
       "area": "Platform",
+      "feature": "Windows sandbox: concurrent calls serialize ACL changes with a named mutex, and leftovers of crashed calls (per-run profile, ACL grants, scratch directory) are recorded in lease files and removed by a sweep at the next sandboxed call and by doctor. Tested on the GitHub windows-latest runner only",
+      "status": "Tested",
+      "where": "packages/engine/src/sandbox/windows-leases.ts, packages/engine/src/sandbox/windows/capforge-winsandbox.cs, tests/sandbox/windows-escape.test.ts, docs/adr/0015-windows-sandbox-appcontainer.md"
+    },
+    {
+      "area": "Platform",
       "feature": "macOS: CLI and engine untested; no sandbox",
       "status": "Unsupported",
       "where": "docs/adr/0014-windows-sandbox-research.md"

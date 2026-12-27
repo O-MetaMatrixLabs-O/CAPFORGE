@@ -14,6 +14,7 @@ export * from "./sandbox/chocolatey-shim.ts";
 export * from "./sandbox/elf.ts";
 export * from "./sandbox/provider.ts";
 export * from "./sandbox/seccomp.ts";
+export * from "./sandbox/windows-leases.ts";
 export * from "./sandbox.ts";
 export * from "./sql-classify.ts";
 export * from "./synthesize.ts";

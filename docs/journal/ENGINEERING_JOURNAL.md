@@ -3,6 +3,17 @@
 Newest first. Each entry: what was done, why, alternatives rejected, what failed and how it was resolved, what is incomplete, next.
 
 
+## 2026-12-27 — Windows sandbox: concurrency safety and crash-leftover cleanup
+
+**Implemented** (branch `feat/windows-sandbox-cleanup-concurrency`, PR #19): ACL read-modify-write operations in the helper are serialized with a named mutex, including takeover of an abandoned mutex. Each call writes a durable lease before creating its profile or granting access; the helper adds its own identity before creating the profile. Dead leases are swept before later sandboxed calls and by `doctor`. The helper cache is published with a hard link so concurrent builds do not replace each other.
+
+**What failed and how it was resolved** (GitHub Windows runner): the first Windows CI run failed only in the crash-leftover test, because the test-support `--grant-only` mode was still required to pass the run-mode arguments. The parser now accepts it without them. The concurrency test passed on that first run.
+
+**Result**: all 6 CI checks passed. Windows: 513 tests passed, 35 skipped, including 23/23 Windows sandbox cases. Sandboxed demo: jq 16/16, sqlite3 17/17, 10/10 checks.
+
+**Incomplete / next**: standard-user and Windows 10/11 desktop runs; a Node process that dies while its helper keeps running leaves the lease until the helper exits; leases are only swept for the same state directory; LPAC; runtime-loaded DLLs.
+
+
 ## 2026-12-27 — Windows sandbox: Chocolatey-installed jq and sqlite3
 
 **Implemented** (branch `feat/windows-sandbox-chocolatey`, PR #18): Chocolatey ShimGen shims are resolved to the real executable by reading the target path from the shim's .NET user-string heap, without running the shim. Intake pins the real executable. The AppContainer provider resolves shims again for packages pinned to a shim earlier. DLLs imported from next to the executable are granted for the call. Unsafe shims are refused.

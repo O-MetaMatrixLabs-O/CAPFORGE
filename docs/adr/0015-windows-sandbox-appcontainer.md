@@ -145,6 +145,68 @@ saw `LOCALAPPDATA`, which the helper needs. Removing `LOCALAPPDATA` from the tar
 made `CreateProcess` fail with error 203, so the target needs it too; that change was reverted. The validation case now
 allows `LOCALAPPDATA`, which is a folder path, not a credential.
 
+## Concurrency safety and crash-leftover cleanup (2026-12-27)
+**ACL serialization.** Reading, modifying and writing a DACL is not atomic, so two concurrent calls that grant or revoke
+their own SIDs on the same executable, DLL or mount could overwrite each other's change. The helper now performs every
+grant (including the check whether ALL APPLICATION PACKAGES already has read access), every revoke, the backstop
+`--cleanup` and the sweep's revokes while holding a named mutex, `Global\CAPFORGE.WinSandbox.Acl.v1`. If a global
+mutex cannot be created, it uses `Local\CAPFORGE.WinSandbox.Acl.v1`, which only serializes within one logon session.
+If the mutex exists but cannot be opened, the call fails closed. If the holder of the mutex dies, Windows marks it
+abandoned and the next waiter acquires it (`AbandonedMutexException`); this is safe because each change re-reads the
+current DACL. A waiter gives up after 120 s and the call fails closed. Each call still only adds or removes ACEs for its
+own per-run SID.
+
+**Helper cache.** Concurrent first runs compile into separate temporary directories. The result is published with a hard
+link, which fails if the destination already exists, so a later build never replaces a helper that another process may be
+executing. Where hard links are not supported, it falls back to rename only if no non-empty helper exists yet.
+
+**Names.** Each call gets a profile name with 16 random hex digits and scratch and control directories from `mkdtemp`.
+
+**Leases.** Before the helper is started, and therefore before the profile is created or any ACL is changed, the Node side
+writes `<state>/sandbox-leases/<profile>.json` (`<CAPFORGE_HOME>/sandbox-leases`, otherwise `~/.capforge/sandbox-leases`).
+The write goes to a temporary file in the same directory, is flushed, and is renamed into place. The lease records the
+profile name, every path the helper may grant, the scratch and control directories, the Node process id and its creation
+time, and the creation time of the lease. Before it creates the profile, the helper adds its own process id and creation
+time to the lease; if it cannot, the call fails closed. After the call, the lease is deleted only when the helper (or the
+backstop cleanup) reported that cleanup finished and the scratch and control directories were removed. Otherwise it stays
+for a later sweep.
+
+**Sweep.** The helper's `--sweep --lease-dir DIR` mode reads each lease. A lease is live if its Node owner is still the
+same running process, or if the recorded helper is. If the helper had not recorded itself yet, the sweep looks for a
+running `capforge-winsandbox` process whose command line names the profile, and treats the lease as live if it cannot
+tell. For a dead lease it derives the AppContainer SID from the profile name (so this works even if the helper died right
+after creating the profile), removes that SID's ACEs from the recorded paths that still exist, deletes the profile
+(already deleted is fine), removes the scratch and control directories only if their names are CAPFORGE temporary
+directory names, and deletes the lease last. A lease that fails to clean stays for the next sweep. Malformed lease files
+are reported and left alone.
+
+The sweep runs before a sandboxed call when the lease directory contains any lease file (otherwise it costs one directory
+listing), and in `capforge doctor` on Windows, which reports how many leftovers it removed, how many leases belong to
+running calls, and any failures.
+
+**Verification.** On the PR #19 run of the GitHub `windows-latest` runner (Windows Server 2025, x64, administrator):
+- 8 concurrent sandboxed calls sharing `cmd.exe` and one writable mount all succeeded with their own output, and
+  afterwards neither the executable nor the mount had a per-run SID ACE, and no lease remained.
+- A simulated crashed call was created with the helper's test-support mode `--grant-only`, which creates the profile and
+  grants access and then exits without cleanup. Its lease named a process that had exited. After the sweep, the SID was
+  gone from the target file, the profile folder under `%LOCALAPPDATA%\Packages` was gone, the scratch and control
+  directories and the lease were removed, and a control lease owned by the live test process, with its directory, was
+  untouched.
+- A normal call left no lease, and `doctor` reported no lease files.
+- The Windows job: 513 tests passed, 35 skipped; the Windows sandbox corpus has 23 cases, all passing. Linux (Node 22 and
+  24): 524 passed, 24 skipped.
+
+**Limits that remain.**
+- Not tested: a real crash (killing Node and the helper mid-call), the abandoned-mutex path, concurrent helper builds,
+  and calls from different logon sessions or users.
+- If Node dies while its helper keeps running, the lease stays until the helper exits and cleans up itself, or until a
+  later sweep finds both dead.
+- Leases are per state directory. A process with a different `CAPFORGE_HOME` does not see another directory's leases.
+- The sweep removes only what the lease records. Grants are recorded as planned, which is a superset of what was applied.
+- Process creation time protects against pid reuse. If a creation time cannot be read, the process is assumed alive, so
+  a leftover can stay longer but a running call is not cleaned up.
+- Still verified only on the CI runner as administrator.
+
 ## Gaps (open; none of these is done)
 - **Filesystem is not minimal.** Everything Windows grants to ALL APPLICATION PACKAGES stays readable: the Windows
   directory, System32, Program Files, and parts of the registry (HKLM). This is the main difference from bwrap's empty
@@ -155,11 +217,7 @@ allows `LOCALAPPDATA`, which is a folder path, not a credential.
   - **Permission.** This needs permission to change those ACLs (WRITE_DAC). A standard user usually lacks it for tools
     installed machine-wide outside Program Files (for example under `C:\ProgramData\chocolatey\lib`), so such tools fail
     closed for that user. This is untested as a non-admin user.
-  - **Crash residue.** If both the helper and Node die mid-call, an ACE for a dead per-run SID and an orphaned profile can
-    remain. There is no sweeper yet.
-  - **Concurrency.** Two concurrent calls that change the same file's ACL can lose each other's ACE, because the DACL is
-    read, modified and written. The affected call then fails closed. It never widens access, but it can leave a dead-SID
-    ACE behind.
+  - **Crash residue and concurrency** are addressed as described below (2026-12-27), with the limits listed there.
 - **Chocolatey shims: resolved, with limits.** Ordinary ShimGen shims are resolved as described above. Not covered:
   shims with a baked-in command (refused), shims whose target is outside the sibling `lib` directory (refused), and
   other launchers such as `.cmd` shims. A package pinned to a shim before this change keeps pinning the shim only.

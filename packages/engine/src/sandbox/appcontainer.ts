@@ -18,7 +18,7 @@
  */
 import { createHash, randomBytes } from "node:crypto";
 import { existsSync, realpathSync } from "node:fs";
-import { mkdir, mkdtemp, readFile, rename, rm } from "node:fs/promises";
+import { link, mkdir, mkdtemp, readFile, rename, rm, stat } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import { join, win32 } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -27,6 +27,16 @@ import { CapforgeError } from "../util.ts";
 import { SANDBOX_MAX_PROCESSES } from "./bwrap.ts";
 import { executableForSandbox } from "./chocolatey-shim.ts";
 import { adjacentImportedDlls } from "./pe-imports.ts";
+import {
+  leaseDir,
+  leaseFileName,
+  listLeases,
+  parseSweepOutput,
+  type SandboxLease,
+  type SweepReport,
+  serializeLease,
+  writeFileAtomic,
+} from "./windows-leases.ts";
 
 /** Prefix of every per-run AppContainer profile name; the helper refuses any other name. */
 export const APPCONTAINER_PROFILE_PREFIX = "CAPFORGE.Run.";
@@ -241,6 +251,38 @@ export function ensureWindowsHelper(): Promise<string> {
   return helperPromise;
 }
 
+/**
+ * Publish a freshly compiled helper at its cache path without ever replacing or truncating a file another process
+ * may be executing. A hard link fails with EEXIST if the destination exists (Windows and POSIX alike), so the first
+ * complete build wins and every later concurrent build simply uses it. Falls back to rename only where hard links
+ * are not supported by the file system.
+ */
+export async function publishCompiledHelper(built: string, exe: string): Promise<void> {
+  try {
+    await link(built, exe);
+    return;
+  } catch (e) {
+    const code = (e as NodeJS.ErrnoException).code;
+    if (code === "EEXIST") return; // another process published the same version first; it is identical
+    if (code !== "EPERM" && code !== "ENOSYS" && code !== "ENOTSUP" && code !== "EXDEV" && code !== "EACCES") throw e;
+  }
+  if (await isNonEmptyFile(exe)) return;
+  try {
+    await rename(built, exe);
+  } catch (e) {
+    if (!(await isNonEmptyFile(exe))) throw e;
+  }
+}
+
+async function isNonEmptyFile(path: string): Promise<boolean> {
+  try {
+    const st = await stat(path);
+    return st.isFile() && st.size > 0;
+  } catch {
+    return false;
+  }
+}
+
 async function buildHelper(): Promise<string> {
   const csc = findCsc();
   if (!csc) {
@@ -272,15 +314,65 @@ async function buildHelper(): Promise<string> {
         `could not build the Windows sandbox helper with ${csc}: ${(r.stdout + r.stderr).trim().slice(0, 800)}`,
       );
     }
-    try {
-      await rename(out, exe);
-    } catch (e) {
-      // Another process may have built the same version at the same time; theirs is identical.
-      if (!existsSync(exe)) throw e;
-    }
+    await publishCompiledHelper(out, exe);
     return exe;
   } finally {
     await rm(build, { recursive: true, force: true });
+  }
+}
+
+/** Creation time of a process as a Windows FILETIME string, via the helper; "" when it cannot be read. */
+async function processStartTime(helper: string, pid: number, cwd: string): Promise<string> {
+  try {
+    const r = await spawnCaptured(helper, ["--proc-start", String(pid)], {
+      cwd,
+      env: processEnv(cwd, "win32"),
+      timeoutMs: 15_000,
+      maxOutputBytes: 16 * 1024,
+    });
+    const text = r.stdout.trim();
+    return r.exitCode === 0 && /^\d{1,20}$/.test(text) ? text : "";
+  } catch {
+    return "";
+  }
+}
+
+let ownStart: Promise<string> | undefined;
+
+/**
+ * Remove leftovers of crashed calls (dead leases). Cheap when there is nothing to do: one directory listing, and the
+ * helper is started only if a lease file exists. Never throws; problems are reported on stderr.
+ */
+export async function sweepWindowsSandboxLeases(
+  helper?: string,
+  dir: string = leaseDir(),
+): Promise<SweepReport | undefined> {
+  if (process.platform !== "win32") return undefined;
+  const listing = await listLeases(dir);
+  if (listing.leases.length === 0 && listing.temps.length === 0) {
+    return { cleaned: [], live: [], malformed: [], failed: [] };
+  }
+  try {
+    const exe = helper ?? (await ensureWindowsHelper());
+    const r = await spawnCaptured(exe, ["--sweep", "--lease-dir", dir], {
+      cwd: dir,
+      env: processEnv(dir, "win32"),
+      timeoutMs: 120_000,
+      maxOutputBytes: 1024 * 1024,
+    });
+    const report = parseSweepOutput(r.stdout);
+    if (report.failed.length > 0) {
+      process.stderr.write(
+        `capforge: WARNING: could not remove leftovers of ${report.failed.length} crashed Windows sandbox run(s): ` +
+          `${report.failed.map((f) => `${f.profile}: ${f.error}`).join("; ")}\n`,
+      );
+    }
+    return report;
+  } catch (e) {
+    process.stderr.write(
+      `capforge: WARNING: Windows sandbox leftover sweep failed: ${e instanceof Error ? e.message : e}\n`,
+    );
+    return undefined;
   }
 }
 
@@ -293,6 +385,9 @@ export async function runInAppContainer(req: SandboxRequest): Promise<SandboxRes
     );
   }
   const helper = await ensureWindowsHelper();
+  const leases = leaseDir();
+  // Leftovers of calls whose Node process (and helper) died are undone before this call starts.
+  await sweepWindowsSandboxLeases(helper, leases);
   // A Chocolatey shim cannot start its real target inside the AppContainer; run the real target instead. Packages
   // forged since shim resolution was added are already pinned to the real target, so this matters for older packages.
   const launch = executableForSandbox(req.executable);
@@ -308,10 +403,35 @@ export async function runInAppContainer(req: SandboxRequest): Promise<SandboxRes
   const control = await mkdtemp(join(tmpdir(), "capforge-ctl-"));
   const statusFile = join(control, "status.jsonl");
   const plan = planAppContainer(req, { workdir, statusFile, profile: newProfileName() });
+  const leaseFile = join(leases, leaseFileName(plan.profile));
+  let leaseWritten = false;
+  let tornDown = false;
   try {
+    // The lease is durable before the helper creates the profile or changes any ACL.
+    try {
+      await mkdir(leases, { recursive: true });
+      ownStart ??= processStartTime(helper, process.pid, control);
+      const lease: SandboxLease = {
+        version: 1,
+        profileName: plan.profile,
+        grantedPaths: plan.grants.map((g) => g.path),
+        scratchDir: workdir,
+        controlDir: control,
+        ownerPid: process.pid,
+        ownerStart: await ownStart,
+        createdAt: new Date().toISOString(),
+      };
+      await writeFileAtomic(leaseFile, serializeLease(lease));
+      leaseWritten = true;
+    } catch (e) {
+      throw new CapforgeError(
+        "SANDBOX_UNAVAILABLE",
+        `cannot write the Windows sandbox lease in ${leases}, nothing was executed: ${e instanceof Error ? e.message : e}`,
+      );
+    }
     let r: Awaited<ReturnType<typeof spawnCaptured>>;
     try {
-      r = await spawnCaptured(helper, plan.helperArgs, {
+      r = await spawnCaptured(helper, [...plan.helperArgs, "--lease-dir", leases], {
         cwd: control,
         env: helperEnv(workdir),
         stdin: req.stdin,
@@ -325,7 +445,9 @@ export async function runInAppContainer(req: SandboxRequest): Promise<SandboxRes
       );
     }
     const status = parseHelperStatus(await readFile(statusFile, "utf8").catch(() => ""));
-    if (!status.finished || !status.cleanupDone) await cleanupRun(helper, plan, control);
+    let cleaned = status.finished && status.cleanupDone;
+    if (!cleaned) cleaned = await cleanupRun(helper, plan, control);
+    tornDown = cleaned;
     if (!status.started) {
       const why = status.error
         ? `${status.error.at}: ${status.error.message} (Win32 error ${status.error.win32})`
@@ -341,8 +463,18 @@ export async function runInAppContainer(req: SandboxRequest): Promise<SandboxRes
       sandbox: plan.report,
     };
   } finally {
-    await rm(workdir, { recursive: true, force: true }).catch(() => undefined);
-    await rm(control, { recursive: true, force: true }).catch(() => undefined);
+    const scratchGone = await rm(workdir, { recursive: true, force: true }).then(
+      () => true,
+      () => false,
+    );
+    const controlGone = await rm(control, { recursive: true, force: true }).then(
+      () => true,
+      () => false,
+    );
+    // The lease goes last, and only if teardown really finished; otherwise the next sweep retries it.
+    if (leaseWritten && tornDown && scratchGone && controlGone) {
+      await rm(leaseFile, { force: true }).catch(() => undefined);
+    }
   }
 }
 
@@ -361,7 +493,7 @@ export function helperEnv(
 }
 
 /** Backstop when the helper was killed before it could undo its grants (output cap, crash): undo them now. */
-async function cleanupRun(helper: string, plan: AppContainerPlan, cwd: string): Promise<void> {
+async function cleanupRun(helper: string, plan: AppContainerPlan, cwd: string): Promise<boolean> {
   const args = ["--cleanup", "--profile", plan.profile];
   for (const g of plan.grants) args.push("--path", g.path);
   try {
@@ -373,10 +505,13 @@ async function cleanupRun(helper: string, plan: AppContainerPlan, cwd: string): 
     });
     if (r.exitCode !== 0) {
       process.stderr.write(`capforge: WARNING: sandbox cleanup incomplete for ${plan.profile}: ${r.stderr.trim()}\n`);
+      return false;
     }
+    return true;
   } catch (e) {
     process.stderr.write(
       `capforge: WARNING: sandbox cleanup failed for ${plan.profile}: ${e instanceof Error ? e.message : e}\n`,
     );
+    return false;
   }
 }
