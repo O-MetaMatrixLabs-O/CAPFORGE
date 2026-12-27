@@ -265,7 +265,7 @@ if (onWindows) {
       const b = readFileSync(p);
       const us = readDotnetUserStrings(b);
       console.warn(
-        `[chocolatey diag] ${p} size=${b.length} link=${statSync(p).isFile()} us=${us ? JSON.stringify(us.slice(0, 9)) : String(us)}`,
+        `[chocolatey diag] ${p} size=${b.length} link=${statSync(p).isFile()} us=${us ? JSON.stringify(us.filter((x) => x.length < 120)) : String(us)}`,
       );
     } catch (e) {
       console.warn(`[chocolatey diag] ${p} read failed: ${String(e)}`);
