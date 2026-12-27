@@ -4,6 +4,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ## [Unreleased]
 
+### Added (Windows sandbox: concurrency and crash leftovers, 2026-12-27)
+- ACL grants and revocations of the Windows sandbox are serialized across processes with a named mutex (`Global\CAPFORGE.WinSandbox.Acl.v1`, falling back to `Local\` when a global mutex cannot be created). A mutex abandoned by a crashed holder is taken over. Each call still adds and removes only its own per-run SID.
+- Before each call creates its AppContainer profile or changes an ACL, CAPFORGE writes a lease file in `<CAPFORGE_HOME>/sandbox-leases` or `~/.capforge/sandbox-leases` (atomic temp file + rename). The helper records its own pid and creation time in the lease before creating the profile. The lease is deleted only after teardown finished.
+- A sweep removes leftovers of calls whose Node process and helper are both dead: the dead SID's ACEs on the recorded paths, the profile, the scratch and control directories, and the lease. It runs before a sandboxed call when any lease file exists, and in `capforge doctor` on Windows, which reports what it removed. Leases of running calls and unreadable lease files are left alone.
+- The compiled helper is published into its cache with a hard link, so concurrent first builds never replace a helper another process may be running.
+- Tests: 8 new platform-independent unit cases and 3 new Windows cases (concurrency, crash-leftover cleanup with a live control lease, no lease after a normal call).
+- Still unverified: Windows 10/11 desktops and standard (non-admin) users.
+
 ### Changed (Windows sandbox: Chocolatey tools, 2026-12-27)
 - Chocolatey `.exe` shims are resolved to the real executable without running the shim. Intake pins the real executable (path and sha256). The AppContainer provider resolves shims again at launch, so packages pinned to a shim earlier still run. A shim that cannot be resolved safely (missing target, target outside the sibling `lib` directory, non-executable target, baked-in command) is refused.
 - DLLs that sit next to the executable and are named in its import or delay-load import tables are granted read/execute for the call, and the grants are removed afterwards.
