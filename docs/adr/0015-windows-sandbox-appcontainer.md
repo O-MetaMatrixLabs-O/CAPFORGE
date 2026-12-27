@@ -107,9 +107,43 @@ Platform-independent unit tests run on Linux and Windows (`packages/engine/src/a
 The C# source was also compiled locally with Mono `mcs -langversion:5` as a syntax check. That does not exercise any Win32
 call.
 
-The CI step that runs `capforge demo` with the sandbox on is informational (`continue-on-error`). In the run on PR #14,
-jq validation failed 16 of 16 cases inside the sandbox, because the Chocolatey shim could not start the real `jq.exe`
-(see the gaps below).
+On PR #14 the CI step that ran `capforge demo` with the sandbox on was informational, and jq validation failed 16 of 16
+cases because the Chocolatey shim could not start the real `jq.exe`. Since the Chocolatey shim resolution below
+(PR #18), that step gates the job. On PR #18 the sandboxed demo passed: jq 16/16 and sqlite3 17/17 validation cases
+against the real executables under `C:\ProgramData\chocolatey\lib`, and 10/10 demo checks, with every execution
+audited as isolated. `doctor` with the sandbox required reported jq and sqlite3 as ok, at their real paths.
+
+## Chocolatey shims and adjacent DLLs (2026-12-27)
+**Problem.** `C:\ProgramData\chocolatey\bin\jq.exe` is a ShimGen shim, a small .NET program. It checks that its
+target exists and then starts it. The target (`..\lib\jq\tools\jq.exe`) was not granted, so inside the
+AppContainer the shim stopped with `Cannot find file at '..\\lib\jq\tools\jq.exe'`.
+
+**Resolution, without running the shim.** `packages/engine/src/sandbox/chocolatey-shim.ts` reads the target path from
+the shim's .NET user-string heap (#US). A file counts as a shim only if it is in a `bin` directory that has a sibling
+`lib` directory, is a .NET assembly, and contains the ShimGen literals: the is-GUI flag, the target path, `'"'`, `' '`,
+the baked-in command, and the `Cannot find file at '<path>' (` message naming the same path. The literal order differs
+between compilers. The first version assumed the order produced by Mono `mcs` and did not recognise the real shims on
+the runner, which are produced by the .NET Framework compiler; the parser now finds the sequence by content.
+
+The target is resolved relative to the shim's directory, as the shim itself does. It is accepted only if it exists, is
+an `.exe` or `.com`, and its real path is inside the sibling `lib` directory. A recognised shim that fails any of these
+checks, or that carries a baked-in command, is refused: intake fails with `INTAKE_SHIM_UNRESOLVED`, and the sandbox
+fails with `SANDBOX_FAILED`. Nothing falls back to running the shim.
+
+**Pinning.** Intake replaces the shim with the real executable before hashing, so a newly forged package pins the path
+and sha256 of the program that actually runs. The AppContainer provider resolves shims again at launch, so packages
+that were pinned to a shim before this change still run. Those older packages pin only the shim's hash, not the real
+executable's, until they are forged again.
+
+**Adjacent DLLs.** `packages/engine/src/sandbox/pe-imports.ts` reads the import and delay-load import tables of the
+executable, and of each DLL it finds, and grants read/execute on the imported DLLs that sit in the executable's own
+directory. The grants are removed after the call like the others. DLLs loaded at run time with `LoadLibrary` are not
+discovered. The executable's directory is not granted as a whole, and nothing under ProgramData is granted broadly.
+
+**Environment.** Once jq ran inside the sandbox, its "environment is minimal" validation case failed because the target
+saw `LOCALAPPDATA`, which the helper needs. Removing `LOCALAPPDATA` from the target's environment block was tried and
+made `CreateProcess` fail with error 203, so the target needs it too; that change was reverted. The validation case now
+allows `LOCALAPPDATA`, which is a folder path, not a credential.
 
 ## Gaps (open; none of these is done)
 - **Filesystem is not minimal.** Everything Windows grants to ALL APPLICATION PACKAGES stays readable: the Windows
@@ -126,13 +160,12 @@ jq validation failed 16 of 16 cases inside the sandbox, because the Chocolatey s
   - **Concurrency.** Two concurrent calls that change the same file's ACL can lose each other's ACE, because the DACL is
     read, modified and written. The affected call then fails closed. It never widens access, but it can leave a dead-SID
     ACE behind.
-- **Chocolatey shims.** `C:\ProgramData\chocolatey\bin\jq.exe` is a shim that starts `..\lib\jq\tools\jq.exe`, which is not
-  granted, so the shim fails inside the sandbox ("Cannot find file at ..."). This was observed in CI, and `doctor` warns
-  about it. Next step: resolve shims at intake and grant and pin the real executable. Until then, put the real executable
-  on PATH or use a per-user (winget) install.
-- **DLLs next to the executable are not granted.** Only the executable file is granted. A tool that loads DLLs from its
-  own directory (not System32) fails unless that directory is passed as `extraReadOnly`. There is no PE import resolution
-  (the analogue of ADR-0013's ELF closure).
+- **Chocolatey shims: resolved, with limits.** Ordinary ShimGen shims are resolved as described above. Not covered:
+  shims with a baked-in command (refused), shims whose target is outside the sibling `lib` directory (refused), and
+  other launchers such as `.cmd` shims. A package pinned to a shim before this change keeps pinning the shim only.
+  Whether a standard user can grant the real executable under `C:\ProgramData\chocolatey\lib` is still untested.
+- **DLLs next to the executable: partly done.** Imported and delay-loaded DLLs next to the executable are granted (see
+  above). DLLs loaded at run time with `LoadLibrary`, and DLLs in other directories, are not discovered.
 - **Node.js as a target cannot start child processes inside the sandbox.** In CI, `child_process.spawn` from a sandboxed
   `node.exe` hung when stdio pipes were used, and `detached` spawns failed with `EPERM`. It was not caused by the job's
   UI restrictions: removing them changed nothing, so they were restored. The root cause is not established; a plausible
@@ -173,7 +206,7 @@ jq validation failed 16 of 16 cases inside the sandbox, because the Chocolatey s
 - On Windows the sandbox is now required by default and actually starts on the CI runner. Tool calls that previously were
   always refused (without `--no-sandbox`) now run isolated when the target is reachable inside the AppContainer, and they
   are refused with a reason when it is not.
-- jq and sqlite3 installed through Chocolatey do **not** yet run inside the Windows sandbox. The Windows CI job therefore
-  still runs its demo with `--no-sandbox`, plus the informational sandboxed attempt.
+- jq and sqlite3 installed through Chocolatey run inside the Windows sandbox on the CI runner (PR #18). The Windows CI
+  job now runs the sandboxed demo as a gating step, and still also runs the demo with `--no-sandbox`.
 - No separate Windows CI job was added. The existing `windows-latest` job runs the corpus inside `pnpm test` and a doctor
   self-check, which keeps Windows minutes (billed at 2x on this private repository) to one job per run.

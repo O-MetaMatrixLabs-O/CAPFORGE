@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-16",
+  "updated": "2026-12-27",
   "legend": {
     "Planned": "Designed or listed; no code.",
     "In research": "Being investigated; no committed design.",
@@ -421,9 +421,9 @@
     },
     {
       "area": "Platform",
-      "feature": "Windows: jq and sqlite3 inside the Windows sandbox (Chocolatey .exe shims cannot start the real tool there; shim resolution at intake is next)",
-      "status": "In development",
-      "where": "docs/adr/0015-windows-sandbox-appcontainer.md"
+      "feature": "Windows: jq and sqlite3 from Chocolatey inside the Windows sandbox (Chocolatey .exe shims are resolved to the real executable at intake, which is pinned; DLLs imported from next to the executable are granted)",
+      "status": "Tested",
+      "where": "packages/engine/src/sandbox/chocolatey-shim.ts, packages/engine/src/sandbox/pe-imports.ts, tests/sandbox/windows-escape.test.ts, docs/adr/0015-windows-sandbox-appcontainer.md"
     },
     {
       "area": "Platform",
