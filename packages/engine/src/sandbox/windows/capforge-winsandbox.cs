@@ -255,6 +255,7 @@ namespace Capforge.WinSandbox
         private const uint EXTENDED_STARTUPINFO_PRESENT = 0x00080000;
         private const uint CREATE_SUSPENDED = 0x00000004;
         private const uint CREATE_NO_WINDOW = 0x08000000;
+        private const uint CREATE_UNICODE_ENVIRONMENT = 0x00000400;
         private const int STARTF_USESTDHANDLES = 0x00000100;
         private const int PROC_THREAD_ATTRIBUTE_HANDLE_LIST = 0x00020002;
         private const int PROC_THREAD_ATTRIBUTE_SECURITY_CAPABILITIES = 0x00020009;
@@ -716,10 +717,13 @@ namespace Capforge.WinSandbox
                 si.lpAttributeList = attributeList;
 
                 PROCESS_INFORMATION pi;
-                // The environment block is inherited from this helper, which the Node side starts with a minimal one.
+                // The helper itself needs LOCALAPPDATA (without it, CreateProcess fails with error 203 while it sets
+                // up the AppContainer), but the target does not. Give the target the helper's environment minus
+                // LOCALAPPDATA, so it sees only the minimal Windows environment.
+                IntPtr envBlock = BuildTargetEnvironment(allocations);
                 if (!Native.CreateProcessW(o.App, new StringBuilder(o.CommandLine), IntPtr.Zero, IntPtr.Zero, true,
-                        EXTENDED_STARTUPINFO_PRESENT | CREATE_SUSPENDED | CREATE_NO_WINDOW, IntPtr.Zero, o.Cwd,
-                        ref si, out pi))
+                        EXTENDED_STARTUPINFO_PRESENT | CREATE_SUSPENDED | CREATE_NO_WINDOW | CREATE_UNICODE_ENVIRONMENT,
+                        envBlock, o.Cwd, ref si, out pi))
                     throw new SandboxException("launch", "CreateProcess in the AppContainer failed",
                         Marshal.GetLastWin32Error());
                 return pi;
@@ -734,6 +738,31 @@ namespace Capforge.WinSandbox
                 foreach (IntPtr p in allocations) Marshal.FreeHGlobal(p);
                 if (capabilitySid != IntPtr.Zero) Native.LocalFree(capabilitySid);
             }
+        }
+
+        /** The current process environment as a Unicode block, without LOCALAPPDATA. Sorted as Windows expects. */
+        private static IntPtr BuildTargetEnvironment(List<IntPtr> allocations)
+        {
+            var entries = new List<string>();
+            foreach (System.Collections.DictionaryEntry e in Environment.GetEnvironmentVariables())
+            {
+                string name = Convert.ToString(e.Key);
+                if (string.Equals(name, "LOCALAPPDATA", StringComparison.OrdinalIgnoreCase)) continue;
+                entries.Add(name + "=" + Convert.ToString(e.Value));
+            }
+            entries.Sort(StringComparer.OrdinalIgnoreCase);
+            var sb = new StringBuilder();
+            foreach (string entry in entries)
+            {
+                sb.Append(entry);
+                sb.Append('\0');
+            }
+            sb.Append('\0');
+            if (entries.Count == 0) sb.Append('\0');
+            byte[] bytes = Encoding.Unicode.GetBytes(sb.ToString());
+            IntPtr block = Alloc(allocations, bytes.Length);
+            Marshal.Copy(bytes, 0, block, bytes.Length);
+            return block;
         }
 
         private static IntPtr Alloc(List<IntPtr> allocations, int size)
