@@ -238,7 +238,9 @@ describe.skipIf(!usable.ok)("Windows sandbox corpus (AppContainer + Job Object)"
 /** The Chocolatey shim for `name` on PATH, if the tool on PATH is one (GitHub's windows-latest runner installs both). */
 function chocolateyShim(name: string): string | undefined {
   if (!onWindows) return undefined;
-  for (const dir of (process.env.PATH ?? process.env.Path ?? "").split(delimiter)) {
+  // PATH first, then the default Chocolatey bin directory.
+  const dirs = [...(process.env.PATH ?? process.env.Path ?? "").split(delimiter), "C:\\ProgramData\\chocolatey\\bin"];
+  for (const dir of dirs) {
     if (!dir) continue;
     const p = join(dir, `${name}.exe`);
     if (existsSync(p) && resolveChocolateyShim(p).kind !== "not-shim") return p;
@@ -247,6 +249,18 @@ function chocolateyShim(name: string): string | undefined {
 }
 const JQ_SHIM = chocolateyShim("jq");
 const SQLITE_SHIM = chocolateyShim("sqlite3");
+if (onWindows) {
+  for (const p of ["C:\\ProgramData\\chocolatey\\bin\\jq.exe", "C:\\ProgramData\\chocolatey\\bin\\sqlite3.exe"]) {
+    let info = "missing";
+    try {
+      info = JSON.stringify(resolveChocolateyShim(p));
+    } catch (e) {
+      info = `threw ${String(e)}`;
+    }
+    console.warn(`[chocolatey diag] ${p} exists=${existsSync(p)} -> ${info}`);
+  }
+  console.warn(`[chocolatey diag] PATH=${process.env.PATH ?? process.env.Path ?? ""}`);
+}
 if (onWindows && usable.ok && process.env.CI && (!JQ_SHIM || !SQLITE_SHIM)) {
   throw new Error(
     `Windows CI must have Chocolatey shims for jq and sqlite3 on PATH (jq: ${JQ_SHIM}, sqlite3: ${SQLITE_SHIM}). Refusing to pass vacuously.`,

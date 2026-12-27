@@ -1,5 +1,5 @@
 /** Platform-independent checks of Chocolatey shim resolution and adjacent-DLL discovery (ADR-0015). */
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -68,9 +68,9 @@ describe("Chocolatey shim resolution on disk", () => {
 
   it("resolves jq and sqlite3 shims to the real executables under lib", () => {
     const jqShim = put("bin/jq.exe", shim(JQ_TARGET));
-    const jq = put("lib/jq/tools/jq.exe", "real jq");
+    const jq = realpathSync.native(put("lib/jq/tools/jq.exe", "real jq"));
     const sqShim = put("bin/sqlite3.exe", shim("..\\\\lib\\SQLite\\tools\\sqlite3.exe"));
-    const sq = put("lib/SQLite/tools/sqlite3.exe", "real sqlite3");
+    const sq = realpathSync.native(put("lib/SQLite/tools/sqlite3.exe", "real sqlite3"));
     expect(resolveChocolateyShim(jqShim)).toEqual({ kind: "resolved", shim: jqShim, target: jq });
     expect(resolveChocolateyShim(sqShim)).toEqual({ kind: "resolved", shim: sqShim, target: sq });
     expect(executableForSandbox(jqShim)).toEqual({ executable: jq, shim: jqShim });
@@ -139,9 +139,9 @@ describe("Chocolatey shim resolution on disk", () => {
 
   it("intake pins the real executable (path), not the shim", async () => {
     const jqShim = put("bin/jq.exe", shim(JQ_TARGET));
-    const jq = put("lib/jq/tools/jq.exe", "real jq");
+    const jq = realpathSync.native(put("lib/jq/tools/jq.exe", "real jq"));
     const t = await intakeLocalCli({ kind: "local-cli", command: jqShim });
-    expect(t.executablePath).toBe(jq);
+    expect(realpathSync.native(t.executablePath as string)).toBe(jq);
     const { createHash } = await import("node:crypto");
     expect(t.executableSha256).toBe(createHash("sha256").update("real jq").digest("hex"));
   });
