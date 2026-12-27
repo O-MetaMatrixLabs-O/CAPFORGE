@@ -7,7 +7,7 @@
  * fails instead of skipping when the sandbox cannot start. Off Windows it is skipped: there is nothing to test.
  */
 import { execFileSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer, type Server } from "node:net";
 import { homedir, tmpdir } from "node:os";
@@ -17,6 +17,7 @@ import {
   type ExecutionProvider,
   intakeLocalCli,
   probeSandbox,
+  readDotnetUserStrings,
   resolveChocolateyShim,
   type SandboxRequest,
   type SandboxResult,
@@ -258,6 +259,28 @@ if (onWindows) {
       info = `threw ${String(e)}`;
     }
     console.warn(`[chocolatey diag] ${p} exists=${existsSync(p)} -> ${info}`);
+  }
+  for (const p of ["C:\\ProgramData\\chocolatey\\bin\\jq.exe", "C:\\ProgramData\\chocolatey\\bin\\sqlite3.exe"]) {
+    try {
+      const b = readFileSync(p);
+      const us = readDotnetUserStrings(b);
+      console.warn(
+        `[chocolatey diag] ${p} size=${b.length} link=${statSync(p).isFile()} us=${us ? JSON.stringify(us.slice(0, 9)) : String(us)}`,
+      );
+    } catch (e) {
+      console.warn(`[chocolatey diag] ${p} read failed: ${String(e)}`);
+    }
+  }
+  try {
+    console.warn(`[chocolatey diag] lib: ${readdirSync("C:\\ProgramData\\chocolatey\\lib").join(", ")}`);
+    console.warn(
+      `[chocolatey diag] jq tools: ${readdirSync("C:\\ProgramData\\chocolatey\\lib\\jq\\tools").join(", ")}`,
+    );
+    console.warn(
+      `[chocolatey diag] sqlite tools: ${readdirSync("C:\\ProgramData\\chocolatey\\lib\\sqlite").join(", ")}`,
+    );
+  } catch (e) {
+    console.warn(`[chocolatey diag] list failed: ${String(e)}`);
   }
   console.warn(`[chocolatey diag] PATH=${process.env.PATH ?? process.env.Path ?? ""}`);
 }
